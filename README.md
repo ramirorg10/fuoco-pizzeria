@@ -129,7 +129,10 @@ npm run check     # lint + typecheck + test + build (lo mismo que la CI)
    insert into public.staff (user_id, role, display_name)
    select id, 'mozo', 'Mozo demo' from auth.users where email = 'mozo@fuoco.demo';
    ```
-4. En **Realtime › Settings**, dejá activado *Allow public access*. Los canales solo transportan
+4. En **Authentication › Sign In / Providers**, desactivá *Allow new users to sign up*. No hay
+   registro público y, aunque la RLS deja sin acceso a cualquier cuenta que no sea del personal,
+   conviene cerrarlo.
+5. En **Realtime › Settings**, dejá activado *Allow public access*. Los canales solo transportan
    avisos sin datos.
 
 ### 2. Local
@@ -141,8 +144,9 @@ npm run dev                  # http://localhost:3000
 
 ### 3. Vercel (gratis)
 1. Importá el repositorio en Vercel. Detecta Next.js solo.
-2. Variables de entorno: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y
-   `DEMO_TABLE_TOKEN`. La última es opcional y sirve para el botón de la portada.
+2. Variables de entorno: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+   Opcionales: `DEMO_TABLE_TOKEN` (botón de la portada) y `NEXT_PUBLIC_SITE_URL` (dominio de
+   producción para los QR impresos).
 3. **Settings › Deployment Protection › Vercel Authentication: desactivado**, para que la URL de
    producción sea pública.
 

@@ -8,7 +8,7 @@ const eslintConfig = defineConfig([
   {
     rules: {
       // Convención: un parámetro que empieza por "_" es intencionadamente no usado.
-      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
   // Override default ignores of eslint-config-next.

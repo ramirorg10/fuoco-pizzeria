@@ -50,3 +50,17 @@ Sugerencias aceptadas:
 - `centsToInput` movida a `money.ts`, con tests de ida y vuelta.
 - Tests de `ProductForm` y `TableForm`.
 - Todas las sugerencias anteriores aplicadas.
+
+### Vuelta 2 · Testing → **PASA**
+Comprobaciones: lint ✅ · typecheck ✅ · test ✅ (157) · build ✅ · D-01…D-20 ✅
+
+Testing revisó de nuevo todo el código, no solo los fallos anteriores. Comprobó con PGlite que
+quitar el `select` sobre `token` no rompe al admin, y que `authenticated` solo puede ejecutar las 13
+funciones previstas.
+
+Sugerencias aplicadas por el Orquestador antes del commit:
+- el foco vuelve al botón cuando termina la acción;
+- `NEXT_PUBLIC_SITE_URL` y desactivar el registro de usuarios, documentados en el README;
+- la regla `no-unused-vars` pasa a `error`.
+
+**Tarea 1 terminada.**

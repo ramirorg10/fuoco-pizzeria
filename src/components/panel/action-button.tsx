@@ -26,14 +26,15 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
   const restoreFocus = useRef(false);
 
   // Gestión del foco: al pedir confirmación va a "No"; al cerrarla vuelve al botón.
+  // Si la acción está en curso el botón está deshabilitado: el foco vuelve cuando termina.
   useEffect(() => {
     if (confirming) {
       cancelRef.current?.focus();
-    } else if (restoreFocus.current) {
+    } else if (restoreFocus.current && !pending) {
       restoreFocus.current = false;
       mainRef.current?.focus();
     }
-  }, [confirming]);
+  }, [confirming, pending]);
 
   const closeConfirm = () => {
     restoreFocus.current = true;
