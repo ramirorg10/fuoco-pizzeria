@@ -1,26 +1,20 @@
 "use client";
 
-import { useState } from "react";
-
-import { BellIcon, CheckIcon, ClockIcon, NoteIcon, ReceiptIcon } from "@/components/icons";
+import { CheckIcon, ClockIcon, NoteIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/money";
-import type { OrderStatus, TableState } from "@/lib/menu/types";
+import type { OrderStatus } from "@/lib/menu/types";
 import { ORDER_STATUS_STYLES, OrderStatusBadge } from "./order-status-badge";
+import { ServiceActions, type ServiceActionsProps } from "./service-actions";
 
-type Props = {
-  session: TableState["session"];
-  pending: boolean;
-  onCallWaiter: () => void;
-  onRequestBill: () => void;
-};
+type Props = ServiceActionsProps;
 
 const timeFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" });
 
 /** Cuántos tramos de la barra de progreso (recibido → en preparación → entregado) se pintan. */
 const PROGRESS: Record<OrderStatus, number> = { received: 1, preparing: 2, delivered: 3, cancelled: 0 };
 
-export function TableSummary({ session, pending, onCallWaiter, onRequestBill }: Props) {
-  const [confirmingBill, setConfirmingBill] = useState(false);
+export function TableSummary(service: Props) {
+  const { session } = service;
   const orders = session?.orders ?? [];
   const total = session?.totalCents ?? 0;
   const billRequested = session?.status === "bill_requested";
@@ -43,59 +37,7 @@ export function TableSummary({ session, pending, onCallWaiter, onRequestBill }: 
             </p>
           )}
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              className="btn-secondary min-h-14 rounded-2xl text-base"
-              onClick={onCallWaiter}
-              disabled={pending || session?.waiterCalled}
-            >
-              <BellIcon className={`h-5 w-5 ${session?.waiterCalled ? "text-amber" : "text-accent"}`} />
-              {session?.waiterCalled ? "Mozo en camino" : "Llamar al mozo"}
-            </button>
-
-            {!billRequested && !confirmingBill && (
-              <button
-                type="button"
-                className="btn-primary min-h-14 rounded-2xl text-base"
-                onClick={() => setConfirmingBill(true)}
-                disabled={pending || total === 0}
-                title={total === 0 ? "Todavía no hay consumos" : undefined}
-              >
-                <ReceiptIcon className="h-5 w-5" />
-                Pedir la cuenta
-              </button>
-            )}
-          </div>
-
-          {confirmingBill && !billRequested && (
-            <div
-              role="group"
-              aria-label="Confirmar pedido de cuenta"
-              className="mt-4 rounded-2xl border border-accent/30 bg-accent-soft p-4 motion-safe:animate-rise"
-            >
-              <p className="mb-3 text-sm">
-                ¿Pedimos la cuenta por <strong className="tabular">{formatPrice(total)}</strong>? Después no vas a poder sumar
-                pedidos.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={pending}
-                  onClick={() => {
-                    setConfirmingBill(false);
-                    onRequestBill();
-                  }}
-                >
-                  Sí, pedir la cuenta
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setConfirmingBill(false)}>
-                  Todavía no
-                </button>
-              </div>
-            </div>
-          )}
+          <ServiceActions variant="large" {...service} />
         </div>
       </div>
 

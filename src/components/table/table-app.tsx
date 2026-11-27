@@ -7,12 +7,14 @@ import { formatPrice } from "@/lib/money";
 import { CATEGORY_LABELS, tableStateSchema, type ProductCategory, type TableState } from "@/lib/menu/types";
 import { useLiveUpdates } from "@/lib/realtime/use-live-updates";
 import { cartCount, cartLines, cartReducer, cartToPayload, cartTotal } from "@/lib/table/cart";
+import { isBillConfirmationActive, tableSessionKey } from "@/lib/table/session-key";
 import { LogoMark } from "@/components/brand/logo";
 import { AlertIcon, BellIcon, CheckIcon, CloseIcon, DrinkIcon, PizzaIcon, ReceiptIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CartPanel } from "./cart-panel";
 import { InvalidTable } from "./invalid-table";
 import { ProductCard } from "./product-card";
+import { ServiceActions, type ServiceActionsProps } from "./service-actions";
 import { TableSummary } from "./table-summary";
 
 export type TableActions = {
@@ -47,6 +49,9 @@ export function TableApp({ token, initialState, actions }: Props) {
   const [cart, dispatch] = useReducer(cartReducer, {});
   const [tab, setTab] = useState<Tab>("pizza");
   const [notice, setNotice] = useState<Notice>(null);
+  // Clave de la cuenta en la que se abrió la confirmación de «Pedir la cuenta» (null = cerrada).
+  // Se deriva en cada render: si el mozo cobra o empieza otra cuenta, la confirmación caduca sola.
+  const [billConfirmationFor, setBillConfirmationFor] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   /** Aplica un estado nuevo y saca del carrito lo que se haya agotado mientras tanto. */
@@ -117,6 +122,15 @@ export function TableApp({ token, initialState, actions }: Props) {
     { id: "mesa", label: "Mi mesa", Icon: ReceiptIcon, detail: formatPrice(state.session?.totalCents ?? 0) },
   ];
   const showCartBar = itemsInCart > 0 && tab !== "mesa" && !billRequested;
+  // Un solo origen de verdad para la barra rápida de la carta y los botones grandes de «Mi mesa».
+  const service: ServiceActionsProps = {
+    session: state.session,
+    pending,
+    confirmingBill: isBillConfirmationActive(billConfirmationFor, state.session),
+    onConfirmingBillChange: (confirming) => setBillConfirmationFor(confirming ? tableSessionKey(state.session) : null),
+    onCallWaiter: () => run(() => actions.callWaiter(token)),
+    onRequestBill: () => run(() => actions.requestBill(token)),
+  };
 
   return (
     <div className="flex w-full flex-1 flex-col">
@@ -166,17 +180,18 @@ export function TableApp({ token, initialState, actions }: Props) {
               })}
             </div>
           </nav>
+
+          {tab !== "mesa" && (
+            <div className="mt-2">
+              <ServiceActions variant="compact" {...service} />
+            </div>
+          )}
         </div>
       </header>
 
       <div className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 pt-5 pb-36">
         {tab === "mesa" ? (
-          <TableSummary
-            session={state.session}
-            pending={pending}
-            onCallWaiter={() => run(() => actions.callWaiter(token))}
-            onRequestBill={() => run(() => actions.requestBill(token))}
-          />
+          <TableSummary {...service} />
         ) : (
           <>
             {billRequested && (
@@ -203,7 +218,7 @@ export function TableApp({ token, initialState, actions }: Props) {
             )}
 
             {!billRequested && (
-              <div id="carrito" className="scroll-mt-40">
+              <div id="carrito" className="scroll-mt-56">
                 <CartPanel
                   lines={lines}
                   totalCents={totalCents}

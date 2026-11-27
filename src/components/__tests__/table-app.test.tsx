@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TableApp, type TableActions } from "@/components/table/table-app";
 import type { TableState } from "@/lib/menu/types";
+import { useLiveUpdates } from "@/lib/realtime/use-live-updates";
 
 vi.mock("@/lib/realtime/use-live-updates", () => ({ useLiveUpdates: vi.fn() }));
 
@@ -166,5 +167,117 @@ describe("TableApp", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/conexión/);
     // El aviso puede pintarse un instante antes de que termine la transición («Enviando…»).
     expect(await screen.findByRole("button", { name: "Enviar pedido" })).toBeEnabled();
+  });
+
+  describe("barra rápida de la carta", () => {
+    it("desde Pizzas llama al mozo y pide la cuenta (con confirmación) sin cambiar de pestaña", async () => {
+      const actions = fakeActions();
+      const user = userEvent.setup();
+      render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
+      const pizzas = screen.getByRole("button", { name: "Pizzas" });
+      expect(pizzas).toHaveAttribute("aria-pressed", "true");
+      const bar = screen.getByRole("group", { name: "Servicio de la mesa" });
+
+      await user.click(within(bar).getByRole("button", { name: "Llamar al mozo" }));
+      expect(actions.callWaiter).toHaveBeenCalledWith(TOKEN);
+      expect(await within(bar).findByRole("button", { name: "Mozo en camino" })).toBeDisabled();
+
+      await user.click(within(bar).getByRole("button", { name: "Pedir la cuenta" }));
+      const confirm = screen.getByRole("group", { name: "Confirmar pedido de cuenta" });
+      expect(confirm).toHaveTextContent("¿Pedimos la cuenta por $ 24.000? Después no vas a poder sumar pedidos.");
+      expect(within(confirm).getByRole("button", { name: "Todavía no" })).toHaveFocus();
+      expect(actions.requestBill).not.toHaveBeenCalled();
+      await user.click(within(confirm).getByRole("button", { name: "Sí, pedir la cuenta" }));
+
+      expect(actions.requestBill).toHaveBeenCalledWith(TOKEN);
+      expect(await within(bar).findByRole("button", { name: "Cuenta pedida" })).toBeDisabled();
+      expect(pizzas).toHaveAttribute("aria-pressed", "true");
+      // La carta queda solo para mirar.
+      expect(screen.queryByRole("button", { name: "Agregar Muzzarella" })).not.toBeInTheDocument();
+    });
+
+    it("«Todavía no» cancela sin pedir la cuenta y devuelve el foco", async () => {
+      const actions = fakeActions();
+      const user = userEvent.setup();
+      render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
+      const bar = screen.getByRole("group", { name: "Servicio de la mesa" });
+
+      await user.click(within(bar).getByRole("button", { name: "Pedir la cuenta" }));
+      await user.click(screen.getByRole("button", { name: "Todavía no" }));
+      expect(screen.queryByRole("group", { name: "Confirmar pedido de cuenta" })).not.toBeInTheDocument();
+      expect(within(bar).getByRole("button", { name: "Pedir la cuenta" })).toHaveFocus();
+
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("group", { name: "Confirmar pedido de cuenta" })).not.toBeInTheDocument();
+      expect(actions.requestBill).not.toHaveBeenCalled();
+    });
+
+    it("deshabilita «Pedir la cuenta» sin consumos y «Llamar al mozo» si ya viene", () => {
+      const called: TableState = { ...withOrder, session: { ...withOrder.session!, waiterCalled: true } };
+      const { unmount } = render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
+      const bar = screen.getByRole("group", { name: "Servicio de la mesa" });
+      expect(within(bar).getByRole("button", { name: "Pedir la cuenta" })).toBeDisabled();
+      expect(within(bar).getByRole("button", { name: "Llamar al mozo" })).toBeEnabled();
+      unmount();
+
+      render(<TableApp token={TOKEN} initialState={called} actions={fakeActions()} />);
+      const calledBar = screen.getByRole("group", { name: "Servicio de la mesa" });
+      expect(within(calledBar).getByRole("button", { name: "Mozo en camino" })).toBeDisabled();
+      expect(within(calledBar).getByRole("button", { name: "Pedir la cuenta" })).toBeEnabled();
+    });
+
+    it("está en Bebidas y se oculta en «Mi mesa», que mantiene sus botones grandes sin duplicados", async () => {
+      const user = userEvent.setup();
+      render(<TableApp token={TOKEN} initialState={withOrder} actions={fakeActions()} />);
+
+      await user.click(screen.getByRole("button", { name: "Bebidas" }));
+      expect(screen.getByRole("group", { name: "Servicio de la mesa" })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /Mi mesa/ }));
+      expect(screen.queryByRole("group", { name: "Servicio de la mesa" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Llamar al mozo" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Pedir la cuenta" })).toHaveLength(1);
+    });
+
+    it("la confirmación es un solo estado compartido entre la carta y «Mi mesa»", async () => {
+      const user = userEvent.setup();
+      render(<TableApp token={TOKEN} initialState={withOrder} actions={fakeActions()} />);
+      await user.click(within(screen.getByRole("group", { name: "Servicio de la mesa" })).getByRole("button", { name: "Pedir la cuenta" }));
+      await user.click(screen.getByRole("button", { name: /Mi mesa/ }));
+      expect(screen.getAllByRole("group", { name: "Confirmar pedido de cuenta" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Pedir la cuenta" })).not.toBeInTheDocument();
+    });
+
+    it("si el mozo cobra con la confirmación abierta, no reaparece en la cuenta siguiente", async () => {
+      const user = userEvent.setup();
+      render(<TableApp token={TOKEN} initialState={withOrder} actions={fakeActions()} />);
+      await user.click(within(screen.getByRole("group", { name: "Servicio de la mesa" })).getByRole("button", { name: "Pedir la cuenta" }));
+      expect(screen.getByRole("group", { name: "Confirmar pedido de cuenta" })).toBeInTheDocument();
+
+      // Llega un cambio por tiempo real: la mesa se cobró (sin cuenta abierta).
+      const pushState = async (next: TableState) => {
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(next), { status: 200 }));
+        const refresh = vi.mocked(useLiveUpdates).mock.lastCall![1];
+        await act(async () => {
+          await refresh();
+        });
+      };
+      await pushState({ ...withOrder, session: null });
+      expect(screen.queryByRole("group", { name: "Confirmar pedido de cuenta" })).not.toBeInTheDocument();
+
+      // Nuevos clientes: otra cuenta con su propio pedido.
+      await pushState({
+        ...withOrder,
+        session: {
+          ...withOrder.session!,
+          totalCents: 1200000,
+          orders: [{ ...withOrder.session!.orders[0], id: "77777777-7777-4777-8777-777777777777", totalCents: 1200000 }],
+        },
+      });
+      expect(screen.queryByRole("group", { name: "Confirmar pedido de cuenta" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/¿Pedimos la cuenta por/)).not.toBeInTheDocument();
+      expect(within(screen.getByRole("group", { name: "Servicio de la mesa" })).getByRole("button", { name: "Pedir la cuenta" })).toBeEnabled();
+    });
   });
 });

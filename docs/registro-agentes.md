@@ -109,3 +109,21 @@ Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (218) · bu
 La migración `20261127020000_delete_table.sql` la aplicó el Orquestador en Supabase antes del deploy.
 
 **Tarea 3 terminada.**
+
+---
+
+## Tarea 4 · Llamar al mozo y pedir la cuenta desde la carta
+
+Pedido de la persona: poder llamar al mozo y pedir la cuenta desde Pizzas y Bebidas sin ir a «Mi
+mesa», que queda igual que antes.
+
+### Vuelta 1 · Testing → **PASA**
+Comprobaciones: lint ✅ · typecheck ✅ · test ✅ (223) · build ✅ sin avisos
+
+Sugerencia que el Orquestador convirtió en ajuste antes del commit: la confirmación de la cuenta
+sobrevivía a un cobro hecho por el mozo y podía reaparecer en la cuenta siguiente.
+
+### Vuelta 2 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (230) · build ✅ sin avisos
+
+**Tarea 4 terminada.**
