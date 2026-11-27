@@ -9,6 +9,11 @@ import { tableTokenSchema } from "@/lib/menu/types";
 import { getTableState } from "@/lib/table/queries";
 
 export const runtime = "nodejs";
+/**
+ * Segundos que la plataforma deja correr la función (Vercel lo lee del build). Tiene que
+ * superar GEMINI_TIMEOUT_MS (25 s) para que el corte y la respuesta amable sean nuestros.
+ */
+export const maxDuration = 30;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 /** Un mensaje de 500 caracteres y 10 turnos entran de sobra en 32 KB. */

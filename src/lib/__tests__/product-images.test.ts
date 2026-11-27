@@ -11,6 +11,7 @@ const SEED_PIZZAS = [
   "Cuatro quesos",
   "Jamón y morrones",
   "Rúcula y crudo",
+  "Muzzarella sin TACC",
 ];
 
 describe("productImage", () => {
@@ -24,6 +25,15 @@ describe("productImage", () => {
   it("cada pizza tiene una foto distinta", () => {
     const sources = SEED_PIZZAS.map((name) => productImage(name)?.src);
     expect(new Set(sources).size).toBe(SEED_PIZZAS.length);
+  });
+
+  it("la pizza sin TACC tiene su propia foto, distinta de la Muzzarella común", () => {
+    expect(normalizeProductName("Muzzarella sin TACC")).toBe("muzzarella sin tacc");
+    expect(productImage("Muzzarella sin TACC")).toEqual({
+      src: "https://images.unsplash.com/photo-1594007654729-407eedc4be65?auto=format&fit=crop&w=800&q=75",
+      alt: "Pizza sin TACC con muzzarella, tomate fresco y albahaca",
+    });
+    expect(productImage("Muzzarella sin TACC")?.src).not.toBe(productImage("Muzzarella")?.src);
   });
 
   it("encuentra la foto aunque cambien tildes, mayúsculas o espacios", () => {

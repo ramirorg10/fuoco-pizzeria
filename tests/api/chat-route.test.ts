@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { POST } from "@/app/api/mesa/[token]/chat/route";
+import { POST, maxDuration, runtime } from "@/app/api/mesa/[token]/chat/route";
+import { GEMINI_TIMEOUT_MS } from "@/lib/chat/gemini";
 import { CHAT_MESSAGES } from "@/lib/chat/schema";
 import type { TableState } from "@/lib/menu/types";
 import { getTableState } from "@/lib/table/queries";
@@ -70,7 +71,7 @@ describe("POST /api/mesa/[token]/chat", () => {
 
     expect(getTableState).toHaveBeenCalledWith(token);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain("/models/gemini-3.5-flash:generateContent");
+    expect(url).toContain("/models/gemini-3.5-flash-lite:generateContent");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe(KEY);
     const sent = String(init.body);
     expect(sent).toContain("Vegetariano");
@@ -87,21 +88,35 @@ describe("POST /api/mesa/[token]/chat", () => {
     expect(JSON.stringify(body)).not.toContain(KEY);
   });
 
-  it("si Gemini no contesta en 12 s, corta y ofrece el mozo", async () => {
+  it("espera a Gemini hasta 25 s; si no contesta, corta y ofrece el mozo", async () => {
     vi.useFakeTimers();
+    let aborted = false;
     vi.stubGlobal(
       "fetch",
       vi.fn(
         (_url: string, init: RequestInit) =>
           new Promise<Response>((_resolve, reject) => {
-            init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+            init.signal?.addEventListener("abort", () => {
+              aborted = true;
+              reject(new DOMException("aborted", "AbortError"));
+            });
           }),
       ),
     );
     const pending = call(nextToken(), { message: "¿Qué es apto celíaco?" });
-    await vi.advanceTimersByTimeAsync(12_000);
+    await vi.advanceTimersByTimeAsync(GEMINI_TIMEOUT_MS - 1);
+    expect(aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     const response = await pending;
+    expect(aborted).toBe(true);
     expect(await response.json()).toEqual({ answer: CHAT_MESSAGES.fallback, needsWaiter: true });
+  });
+
+  it("el tiempo máximo de la función alcanza para el timeout de Gemini", () => {
+    expect(GEMINI_TIMEOUT_MS).toBe(25_000);
+    expect(maxDuration).toBe(30);
+    expect(maxDuration * 1000).toBeGreaterThan(GEMINI_TIMEOUT_MS);
+    expect(runtime).toBe("nodejs");
   });
 
   it("sin GEMINI_API_KEY no llama a nadie: asistente no disponible y botón del mozo", async () => {

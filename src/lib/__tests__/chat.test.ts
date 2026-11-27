@@ -140,10 +140,10 @@ describe("parseGeminiResponse", () => {
 describe("askGemini", () => {
   it("llama al modelo configurado con la clave en la cabecera, no en la URL", async () => {
     const fetchImpl = vi.fn(async () => Response.json(geminiPayload('{"answer":"Sí.","needsWaiter":false}')));
-    const reply = await askGemini({ apiKey: "clave-secreta-de-prueba", model: "gemini-3.5-flash", body: { a: 1 }, fetchImpl });
+    const reply = await askGemini({ apiKey: "clave-secreta-de-prueba", model: "gemini-3.5-flash-lite", body: { a: 1 }, fetchImpl });
     expect(reply).toEqual({ answer: "Sí.", needsWaiter: false });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
     expect(url).not.toContain("clave-secreta");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("clave-secreta-de-prueba");
   });

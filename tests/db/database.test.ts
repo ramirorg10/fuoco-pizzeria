@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ID, DEMO_TOKEN, MOZO_ID, OUTSIDER_ID, as, createDatabase, one, productId, type Db } from "./harness";
@@ -68,7 +71,7 @@ describe("cliente anónimo: carta", () => {
   it("devuelve la carta sin exponer el stock", async () => {
     const s = await state();
     expect(s?.table.number).toBe(1);
-    expect(s?.products).toHaveLength(14);
+    expect(s?.products).toHaveLength(15);
     for (const product of s!.products) {
       expect(product).not.toHaveProperty("stock");
       expect(Object.keys(product).sort()).toEqual(
@@ -94,10 +97,27 @@ describe("cliente anónimo: carta", () => {
     expect(byName("Fugazzeta").dietary).toEqual(["vegetariano"]);
     expect(byName("Agua sin gas")).toMatchObject({ dietary: ["sin_tacc", "vegano", "sin_lactosa"], allergens: [] });
     expect(byName("Jamón y morrones").dietary).toEqual([]);
+    expect(byName("Muzzarella sin TACC")).toMatchObject({
+      category: "pizza",
+      available: true,
+      dietary: ["sin_tacc", "vegetariano"],
+      allergens: ["lactosa"],
+    });
+    const glutenFreePizzas = products.filter((p) => p.category === "pizza" && (p.dietary as string[]).includes("sin_tacc"));
+    expect(glutenFreePizzas.map((p) => p.name)).toEqual(["Muzzarella sin TACC"]);
     // Cerveza y vino pueden clarificarse con productos animales: no se marcan veganos.
     expect(byName("Cerveza artesanal")).toMatchObject({ dietary: ["sin_lactosa"], allergens: ["gluten"] });
     expect(byName("Copa de vino tinto").dietary).not.toContain("vegano");
     for (const product of products) expect(product).not.toHaveProperty("stock");
+  });
+
+  it("la migración de la pizza sin TACC es idempotente: no la duplica si ya existe", async () => {
+    const root = join(import.meta.dirname, "..", "..");
+    await db.exec(readFileSync(join(root, "supabase/migrations/20261127040000_pizza_sin_tacc.sql"), "utf8"));
+    const count = async () =>
+      (await one<{ n: number }>(db, "select count(*)::int as n from public.products where name = 'Muzzarella sin TACC'")).n;
+    expect(await count()).toBe(1);
+    expect(await stock("Muzzarella sin TACC")).toBe(10);
   });
 
   it("no ve productos desactivados ni mesas desactivadas", async () => {

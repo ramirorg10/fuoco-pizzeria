@@ -95,7 +95,7 @@ cliente nunca ve salvo cuando un producto se agota.
 | Funciones `security definer` | Todas con `set search_path = ''` y `execute` revocado por defecto: solo se conceden las necesarias. |
 | Open redirect tras el login | `safeNextPath` solo acepta rutas internas. |
 | Fugas de errores | El usuario ve mensajes en español. El código técnico queda en el log del servidor. |
-| El chat de la mesa | `POST /api/mesa/[token]/chat` valida token y mensaje con Zod (máx. 500 caracteres, historial de 10), arma el contexto **sin stock**, limita a 10 preguntas por minuto y mesa, corta a los 12 s y ante cualquier error responde un mensaje amable con el botón del mozo. Las instrucciones le prohíben inventar, dar consejos médicos o asegurar «apto celíaco» sin etiqueta. |
+| El chat de la mesa | `POST /api/mesa/[token]/chat` valida token y mensaje con Zod (máx. 500 caracteres, historial de 10), arma el contexto **sin stock**, limita a 10 preguntas por minuto y mesa, corta a los 25 s (la función tiene `maxDuration = 30`) y ante cualquier error responde un mensaje amable con el botón del mozo. Las instrucciones le prohíben inventar, dar consejos médicos o asegurar «apto celíaco» sin etiqueta. |
 | Clave de Gemini | `GEMINI_API_KEY` y `GEMINI_MODEL` son **solo de servidor** (sin `NEXT_PUBLIC_`), viajan en la cabecera `x-goog-api-key` y nunca aparecen en respuestas ni logs. |
 | Consulta al mozo | `call_waiter(token, nota)` sigue siendo una de las 4 funciones de `anon`; la nota se recorta y se rechaza por encima de 300 caracteres (también con un `check` en la tabla). |
 | Etiquetas de la carta | `dietary` y `allergens` con `check` de valores permitidos y grants por columna: solo admin las edita (RLS). |
@@ -165,7 +165,7 @@ npm run dev                  # http://localhost:3000
    producción para los QR impresos y las URLs absolutas de la imagen Open Graph). Si no la definís,
    la metadata usa `VERCEL_PROJECT_PRODUCTION_URL`, que Vercel define solo en cada build.
    Para el chat: `GEMINI_API_KEY` (clave de [Google AI Studio](https://aistudio.google.com/apikey),
-   **sin** `NEXT_PUBLIC_`) y, opcional, `GEMINI_MODEL` (por defecto `gemini-3.5-flash`). Sin clave,
+   **sin** `NEXT_PUBLIC_`) y, opcional, `GEMINI_MODEL` (por defecto `gemini-3.5-flash-lite`). Sin clave,
    el chat avisa que el asistente no está disponible y ofrece llamar al mozo.
 3. **Settings › Deployment Protection › Vercel Authentication: desactivado**, para que la URL de
    producción sea pública.
@@ -192,7 +192,9 @@ npm run dev                  # http://localhost:3000
 - **Límite de frecuencia en memoria**, por instancia del servidor: en Vercel cada instancia lleva su
   propia cuenta, así que el tope real puede ser algo mayor. Alcanza para frenar abusos de una mesa; un
   límite global necesitaría un almacén compartido (por ejemplo, Redis).
-- **Etiquetas de la demo**: cargadas con criterio conservador. Solo bebidas sin gluten llevan «Sin TACC»;
-  ninguna pizza, porque la masa lleva harina de trigo. Ante la duda, el asistente deriva al mozo.
+- **Etiquetas de la demo**: cargadas con criterio conservador. Las pizzas comunes no llevan «Sin TACC»
+  porque la masa es de harina de trigo; la única pizza apta celíacos es la **Muzzarella sin TACC**
+  (masa de premezcla sin gluten, preparada aparte), que agrega la migración `20261127040000_pizza_sin_tacc.sql`.
+  Ante la duda, el asistente deriva al mozo.
 - El cliente ve «Sin stock» pero **nunca cuántas unidades quedan**. Si pide más de lo que hay,
   el mensaje nombra el producto sin dar la cifra.

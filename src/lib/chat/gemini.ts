@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CHAT_MESSAGES, type ChatReply } from "./schema";
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-export const GEMINI_TIMEOUT_MS = 12_000;
+export const GEMINI_TIMEOUT_MS = 25_000;
 
 const FALLBACK: ChatReply = { answer: CHAT_MESSAGES.fallback, needsWaiter: true };
 

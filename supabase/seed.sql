@@ -16,6 +16,14 @@ insert into public.products (name, description, category, price_cents, stock, po
   ('Cerveza artesanal', 'IPA de la casa, pinta.',                                       'bebida', 550000, null, 5),
   ('Copa de vino tinto','Malbec de Mendoza.',                                           'bebida', 600000, null, 6);
 
+-- La única pizza apta celíacos (masa de premezcla sin gluten, preparada aparte). La migración
+-- 20261127040000_pizza_sin_tacc ya la crea: este insert solo la agrega si falta, sin duplicarla.
+insert into public.products (name, description, category, price_cents, stock, position, dietary, allergens)
+select 'Muzzarella sin TACC',
+       'Masa de premezcla sin gluten, salsa de tomate, muzzarella, tomate fresco y albahaca. Se prepara aparte.',
+       'pizza', 1500000, 10, 9, array['sin_tacc', 'vegetariano'], array['lactosa']
+where not exists (select 1 from public.products where name = 'Muzzarella sin TACC');
+
 -- Etiquetas dietarias y alérgenos de la carta de demostración (las mismas que carga la migración menu_info).
 update public.products set dietary = array['vegetariano'],            allergens = array['gluten', 'lactosa']
   where name in ('Muzzarella', 'Napolitana', 'Fugazzeta', 'Margherita', 'Cuatro quesos');

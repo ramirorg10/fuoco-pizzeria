@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 const geminiEnvSchema = z.object({
   /** Clave de la API de Gemini. Solo servidor: nunca con prefijo NEXT_PUBLIC_. */

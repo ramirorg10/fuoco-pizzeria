@@ -12,7 +12,7 @@ describe("getGeminiEnv", () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubEnv("GEMINI_MODEL", "");
     expect(getGeminiEnv()).toEqual({ GEMINI_API_KEY: undefined, GEMINI_MODEL: DEFAULT_GEMINI_MODEL });
-    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.5-flash");
+    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
   });
 
   it("lee la clave y un modelo válido", () => {

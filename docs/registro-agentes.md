@@ -171,3 +171,18 @@ claves nuevas. Se cambia el modelo por defecto a `gemini-3.5-flash`, la petició
 Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (307) · build ✅ sin avisos
 
 **Tarea 6 terminada** (pendiente confirmar la primera respuesta real en producción).
+
+---
+
+## Tarea 7 · Pizza sin TACC, espera de Gemini y modelo Flash-Lite
+
+Pedidos de la persona: una pizza sin TACC en la carta para que el chat la recomiende, y usar
+`gemini-3.5-flash-lite` (más cupo con su clave). En producción, Gemini tardaba más de 12 s y todo
+terminaba en `gemini timeout`: la espera sube a 25 s con `maxDuration = 30`.
+
+### Vuelta 1 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (311) · build ✅ sin avisos
+
+La migración `20261127040000_pizza_sin_tacc.sql` (idempotente) la aplicó el Orquestador en Supabase.
+
+**Tarea 7 terminada.**

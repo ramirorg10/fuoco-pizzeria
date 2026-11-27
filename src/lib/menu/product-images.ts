@@ -41,6 +41,10 @@ const PHOTOS: Record<string, { photo: string; alt: string }> = {
     photo: "photo-1716237387757-db2149bf02d0",
     alt: "Pizza con rúcula fresca, jamón crudo y parmesano",
   },
+  "muzzarella sin tacc": {
+    photo: "photo-1594007654729-407eedc4be65",
+    alt: "Pizza sin TACC con muzzarella, tomate fresco y albahaca",
+  },
 };
 
 /** "  Rúcula   y CRUDO " → "rucula y crudo": sin tildes, minúsculas y espacios simples. */
