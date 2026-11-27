@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { zodFieldErrors } from "@/lib/auth/schema";
-import { productFormSchema, readProductForm, stockDeltaSchema, tableFormSchema } from "@/lib/menu/product-schema";
+import {
+  SEATS_MAX,
+  SEATS_MIN,
+  productFormSchema,
+  readProductForm,
+  stockDeltaSchema,
+  tableFormSchema,
+  tableSeatsSchema,
+} from "@/lib/menu/product-schema";
 
 function form(entries: Record<string, string>) {
   const data = new FormData();
@@ -57,6 +65,42 @@ describe("tableFormSchema", () => {
     expect(tableFormSchema.safeParse({ number: "", seats: "4" }).success).toBe(false);
     expect(tableFormSchema.safeParse({ number: "1000", seats: "4" }).success).toBe(false);
     expect(tableFormSchema.safeParse({ number: "5", seats: "31" }).success).toBe(false);
+  });
+});
+
+describe("tableSeatsSchema", () => {
+  const TABLE_ID = "55555555-5555-4555-8555-555555555555";
+
+  it("acepta los lugares dentro del rango, incluidos los extremos, y recorta espacios", () => {
+    expect(tableSeatsSchema.parse({ tableId: TABLE_ID, seats: " 6 " })).toEqual({ tableId: TABLE_ID, seats: 6 });
+    expect(tableSeatsSchema.parse({ tableId: TABLE_ID, seats: String(SEATS_MIN) }).seats).toBe(1);
+    expect(tableSeatsSchema.parse({ tableId: TABLE_ID, seats: String(SEATS_MAX) }).seats).toBe(30);
+  });
+
+  it("usa el mismo rango que el alta de mesas", () => {
+    for (const seats of ["0", "31"]) {
+      expect(tableFormSchema.safeParse({ number: "1", seats }).success).toBe(false);
+      expect(tableSeatsSchema.safeParse({ tableId: TABLE_ID, seats }).success).toBe(false);
+    }
+  });
+
+  it.each([
+    ["", "Indicá cuántos lugares"],
+    ["0", "entre 1 y 30"],
+    ["31", "entre 1 y 30"],
+    ["-2", "número entero"],
+    ["2.5", "número entero"],
+    ["cuatro", "número entero"],
+  ])("rechaza los lugares %j", (seats, fragment) => {
+    const result = tableSeatsSchema.safeParse({ tableId: TABLE_ID, seats });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(zodFieldErrors(result.error).seats).toContain(fragment);
+  });
+
+  it.each(["", "abc", "1", "' or 1=1 --", `${TABLE_ID}x`])("rechaza un id de mesa no válido (%j)", (tableId) => {
+    const result = tableSeatsSchema.safeParse({ tableId, seats: "4" });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(zodFieldErrors(result.error).tableId).toBe("Mesa no válida");
   });
 });
 

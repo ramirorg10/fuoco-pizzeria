@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, useTransition } from "react";
 
 import type { TableActionResult } from "@/app/mesa/[token]/actions";
 import { formatPrice } from "@/lib/money";
 import { CATEGORY_LABELS, tableStateSchema, type ProductCategory, type TableState } from "@/lib/menu/types";
 import { useLiveUpdates } from "@/lib/realtime/use-live-updates";
 import { cartCount, cartLines, cartReducer, cartToPayload, cartTotal } from "@/lib/table/cart";
+import { LogoMark } from "@/components/brand/logo";
+import { AlertIcon, BellIcon, CheckIcon, CloseIcon, DrinkIcon, PizzaIcon, ReceiptIcon } from "@/components/icons";
 import { CartPanel } from "./cart-panel";
+import { InvalidTable } from "./invalid-table";
 import { ProductCard } from "./product-card";
 import { TableSummary } from "./table-summary";
 
@@ -75,6 +78,13 @@ export function TableApp({ token, initialState, actions }: Props) {
   const itemsInCart = cartCount(cart);
   const billRequested = state?.session?.status === "bill_requested";
 
+  // Los avisos de éxito se van solos; los errores quedan hasta que la persona los cierra.
+  useEffect(() => {
+    if (notice?.kind !== "ok") return;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const run = (action: () => Promise<TableActionResult>, onSuccess?: () => void) => {
     startTransition(async () => {
       try {
@@ -91,130 +101,217 @@ export function TableApp({ token, initialState, actions }: Props) {
 
   if (!state) {
     return (
-      <section role="alert" className="mx-auto max-w-md space-y-3 py-16 text-center">
-        <p className="text-5xl" aria-hidden="true">🔒</p>
-        <h1 className="font-serif text-2xl font-semibold">Este QR ya no es válido</h1>
-        <p className="text-muted">Pedile al mozo que te acerque el código actualizado de tu mesa.</p>
-      </section>
+      <InvalidTable
+        title="Este QR ya no es válido"
+        text="Pedile al mozo que te acerque el código actualizado de tu mesa."
+      />
     );
   }
 
   const visibleProducts = tab === "mesa" ? [] : products.filter((p) => p.category === tab);
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "pizza", label: CATEGORY_LABELS.pizza },
-    { id: "bebida", label: CATEGORY_LABELS.bebida },
-    { id: "mesa", label: `Mi mesa · ${formatPrice(state.session?.totalCents ?? 0)}` },
+  const totalCents = cartTotal(lines);
+  const tabs: { id: Tab; label: string; Icon: typeof PizzaIcon; detail?: string }[] = [
+    { id: "pizza", label: CATEGORY_LABELS.pizza, Icon: PizzaIcon },
+    { id: "bebida", label: CATEGORY_LABELS.bebida, Icon: DrinkIcon },
+    { id: "mesa", label: "Mi mesa", Icon: ReceiptIcon, detail: formatPrice(state.session?.totalCents ?? 0) },
   ];
+  const showCartBar = itemsInCart > 0 && tab !== "mesa" && !billRequested;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 pb-28">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium tracking-wide text-accent uppercase">Bienvenidos a Fuoco</p>
-          <h1 className="font-serif text-3xl font-semibold">Mesa {state.table.number}</h1>
-        </div>
-        <div className="flex flex-col items-end gap-1 text-sm">
-          {state.session?.waiterCalled && <span className="rounded-full bg-accent-soft px-3 py-1 font-medium">🙋 Mozo en camino</span>}
-          {billRequested && <span className="rounded-full bg-accent-soft px-3 py-1 font-medium">🧾 Cuenta pedida</span>}
+    <div className="flex w-full flex-1 flex-col">
+      <header className="glass sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <LogoMark className="h-9 w-9 shrink-0" decorative />
+              <div className="min-w-0">
+                <p className="text-[11px] leading-none font-semibold tracking-[0.14em] text-muted uppercase">Fuoco</p>
+                <h1 className="display text-2xl font-semibold">Mesa {state.table.number}</h1>
+              </div>
+            </div>
+            <TableStatusChip
+              waiterCalled={Boolean(state.session?.waiterCalled)}
+              billRequested={billRequested}
+              open={Boolean(state.session)}
+            />
+          </div>
+
+          <nav aria-label="Secciones" className="mt-3">
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1 ring-1 ring-border">
+              {tabs.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setTab(item.id)}
+                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl px-1 py-1.5 text-sm font-semibold transition duration-200 motion-safe:active:scale-[0.97] ${
+                      active ? "bg-surface text-foreground shadow-soft ring-1 ring-border" : "text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <item.Icon className={`h-4 w-4 shrink-0 ${active ? "text-accent" : ""}`} />
+                      {item.label}
+                    </span>
+                    {item.detail && (
+                      <span className="tabular truncate text-[11px] leading-tight font-medium text-muted"> {item.detail}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
         </div>
       </header>
 
-      <div aria-live="polite" className="min-h-0">
-        {notice && (
-          <p
-            role={notice.kind === "error" ? "alert" : "status"}
-            className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
-              notice.kind === "error" ? "border-danger/40 bg-surface text-danger" : "border-success/40 bg-surface text-success"
-            }`}
-          >
-            <span>{notice.text}</span>
-            <button type="button" className="font-semibold" onClick={() => setNotice(null)} aria-label="Cerrar aviso">
-              ✕
-            </button>
-          </p>
+      <div className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 pt-5 pb-36">
+        {tab === "mesa" ? (
+          <TableSummary
+            session={state.session}
+            pending={pending}
+            onCallWaiter={() => run(() => actions.callWaiter(token))}
+            onRequestBill={() => run(() => actions.requestBill(token))}
+          />
+        ) : (
+          <>
+            {billRequested && (
+              <p className="flex items-start gap-3 rounded-2xl border border-basil/30 bg-basil-soft p-4 text-sm text-basil">
+                <ReceiptIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>Ya pediste la cuenta, así que la carta queda solo para mirar. Si necesitás algo más, llamá al mozo.</span>
+              </p>
+            )}
+            <ul className={tab === "pizza" ? "grid gap-4 sm:grid-cols-2" : "space-y-3"} aria-label={CATEGORY_LABELS[tab]}>
+              {visibleProducts.map((product, index) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  quantity={cart[product.id] ?? 0}
+                  canOrder={!billRequested}
+                  eager={index < 2}
+                  onAdd={() => dispatch({ type: "add", productId: product.id })}
+                  onRemove={() => dispatch({ type: "remove", productId: product.id })}
+                />
+              ))}
+            </ul>
+            {visibleProducts.length === 0 && (
+              <p className="card border-dashed p-6 text-center text-muted shadow-none">No hay productos en esta sección.</p>
+            )}
+
+            {!billRequested && (
+              <div id="carrito" className="scroll-mt-40">
+                <CartPanel
+                  lines={lines}
+                  totalCents={totalCents}
+                  pending={pending}
+                  onAdd={(productId) => dispatch({ type: "add", productId })}
+                  onRemove={(productId) => dispatch({ type: "remove", productId })}
+                  onSubmit={(notes) =>
+                    run(
+                      () => actions.placeOrder({ token, items: cartToPayload(cart), notes: notes.trim() || undefined }),
+                      () => {
+                        dispatch({ type: "clear" });
+                        setTab("mesa");
+                      },
+                    )
+                  }
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      <nav aria-label="Secciones" className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 py-2 backdrop-blur">
-        <div className="flex gap-2 overflow-x-auto">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={tab === item.id}
-              onClick={() => setTab(item.id)}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                tab === item.id ? "bg-accent text-accent-contrast" : "border border-border bg-surface hover:bg-accent-soft"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+      {/* Avisos (toasts), encima de la barra del carrito. La región `status` está siempre montada
+          para que los lectores de pantalla anuncien cada cambio de texto; los errores van en un
+          `alert`, que se anuncia al aparecer. */}
+      <div
+        className={`pointer-events-none fixed inset-x-0 z-40 px-4 ${showCartBar ? "bottom-28" : "bottom-6"} mb-[env(safe-area-inset-bottom)]`}
+      >
+        <div role="status">{notice?.kind === "ok" && <Toast notice={notice} onClose={() => setNotice(null)} />}</div>
+        {notice?.kind === "error" && (
+          <div role="alert">
+            <Toast notice={notice} onClose={() => setNotice(null)} />
+          </div>
+        )}
+      </div>
+
+      {showCartBar && (
+        <div className="glass fixed inset-x-0 bottom-0 z-30 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <a
+            href="#carrito"
+            aria-label={`Ver pedido · ${itemsInCart} ${itemsInCart === 1 ? "producto" : "productos"} · ${formatPrice(totalCents)}`}
+            className="bg-brand mx-auto flex min-h-14 max-w-2xl items-center justify-between gap-3 rounded-2xl px-4 text-base font-semibold text-white shadow-glow transition duration-150 hover:brightness-105 motion-safe:active:scale-[0.98]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="tabular flex h-8 min-w-8 items-center justify-center rounded-full bg-white/25 px-2 text-sm">
+                <span key={itemsInCart} className="inline-block motion-safe:animate-pop">
+                  {itemsInCart}
+                </span>
+              </span>
+              <span className="flex flex-col leading-tight">
+                Ver pedido
+                <span className="text-xs font-medium text-white">
+                  {itemsInCart} {itemsInCart === 1 ? "producto" : "productos"}
+                </span>
+              </span>
+            </span>
+            <span className="tabular text-lg">{formatPrice(totalCents)}</span>
+          </a>
         </div>
-      </nav>
-
-      {tab === "mesa" ? (
-        <TableSummary
-          session={state.session}
-          pending={pending}
-          onCallWaiter={() => run(() => actions.callWaiter(token))}
-          onRequestBill={() => run(() => actions.requestBill(token))}
-        />
-      ) : (
-        <>
-          {billRequested && (
-            <p className="card p-4 text-sm">
-              Ya pediste la cuenta, así que la carta queda solo para mirar. Si necesitás algo más, llamá al mozo.
-            </p>
-          )}
-          <ul className="space-y-3" aria-label={CATEGORY_LABELS[tab]}>
-            {visibleProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                quantity={cart[product.id] ?? 0}
-                canOrder={!billRequested}
-                onAdd={() => dispatch({ type: "add", productId: product.id })}
-                onRemove={() => dispatch({ type: "remove", productId: product.id })}
-              />
-            ))}
-          </ul>
-          {visibleProducts.length === 0 && <p className="card p-4 text-muted">No hay productos en esta sección.</p>}
-
-          {!billRequested && (
-            <div id="carrito">
-              <CartPanel
-                lines={lines}
-                totalCents={cartTotal(lines)}
-                pending={pending}
-                onAdd={(productId) => dispatch({ type: "add", productId })}
-                onRemove={(productId) => dispatch({ type: "remove", productId })}
-                onSubmit={(notes) =>
-                  run(
-                    () => actions.placeOrder({ token, items: cartToPayload(cart), notes: notes.trim() || undefined }),
-                    () => {
-                      dispatch({ type: "clear" });
-                      setTab("mesa");
-                    },
-                  )
-                }
-              />
-            </div>
-          )}
-        </>
-      )}
-
-      {itemsInCart > 0 && tab !== "mesa" && !billRequested && (
-        <a
-          href="#carrito"
-          className="btn-primary fixed inset-x-4 bottom-4 z-20 mx-auto max-w-2xl justify-between rounded-full px-6 py-4 text-base shadow-lg"
-        >
-          <span>
-            Ver pedido ({itemsInCart} {itemsInCart === 1 ? "producto" : "productos"})
-          </span>
-          <span className="tabular-nums">{formatPrice(cartTotal(lines))}</span>
-        </a>
       )}
     </div>
+  );
+}
+
+function Toast({ notice, onClose }: { notice: NonNullable<Notice>; onClose: () => void }) {
+  const isError = notice.kind === "error";
+  return (
+    <p
+      className={`pointer-events-auto mx-auto flex max-w-md items-start gap-3 rounded-2xl border bg-surface/95 px-4 py-3 text-sm font-medium shadow-lift backdrop-blur-xl motion-safe:animate-rise ${
+        isError ? "border-danger/40 text-danger" : "border-basil/40 text-basil"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${isError ? "bg-danger-soft" : "bg-basil-soft"}`}
+      >
+        {isError ? <AlertIcon className="h-3.5 w-3.5" /> : <CheckIcon className="h-3.5 w-3.5" />}
+      </span>
+      <span className="flex-1 pt-0.5 text-foreground">{notice.text}</span>
+      <button
+        type="button"
+        className="-m-1 rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-foreground"
+        onClick={onClose}
+        aria-label="Cerrar aviso"
+      >
+        <CloseIcon className="h-4 w-4" />
+      </button>
+    </p>
+  );
+}
+
+function TableStatusChip({ waiterCalled, billRequested, open }: { waiterCalled: boolean; billRequested: boolean; open: boolean }) {
+  if (billRequested) {
+    return (
+      <span className="chip shrink-0 bg-basil-soft py-1 text-basil">
+        <ReceiptIcon className="h-3.5 w-3.5" />
+        Cuenta pedida
+      </span>
+    );
+  }
+  if (waiterCalled) {
+    return (
+      <span className="chip shrink-0 bg-amber-soft py-1 text-amber">
+        <BellIcon className="h-3.5 w-3.5 motion-safe:animate-pulse" />
+        Mozo en camino
+      </span>
+    );
+  }
+  return (
+    <span className="chip shrink-0 bg-surface-2 py-1 text-muted ring-1 ring-border">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${open ? "bg-basil" : "bg-border-strong"}`} />
+      {open ? "Mesa abierta" : "Bienvenidos"}
+    </span>
   );
 }

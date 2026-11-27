@@ -58,18 +58,18 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
   if (confirming && confirm) {
     return (
       <span
-        className="inline-flex flex-wrap items-center gap-2"
+        className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 py-1 pr-1 pl-3 motion-safe:animate-rise"
         role="group"
         aria-label="Confirmación"
         onKeyDown={(event) => {
           if (event.key === "Escape") closeConfirm();
         }}
       >
-        <span className="text-sm">{confirm}</span>
-        <button type="button" className="btn-danger px-3 py-1" onClick={execute}>
+        <span className="text-sm font-medium">{confirm}</span>
+        <button type="button" className="btn-danger btn-sm" onClick={execute}>
           Sí
         </button>
-        <button ref={cancelRef} type="button" className="btn-secondary px-3 py-1" onClick={closeConfirm}>
+        <button ref={cancelRef} type="button" className="btn-secondary btn-sm" onClick={closeConfirm}>
           No
         </button>
       </span>
@@ -89,7 +89,7 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
         {pending ? (pendingLabel ?? "…") : children}
       </button>
       {error && (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className="text-xs font-medium text-danger">
           {error}
         </span>
       )}

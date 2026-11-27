@@ -345,6 +345,35 @@ describe("administración", () => {
     expect(await stock("Napolitana")).toBe(50);
   });
 
+  it("admin edita los lugares de una mesa; el mozo no; fuera de rango se rechaza", async () => {
+    const seats = async () =>
+      (await one<{ seats: number }>(db, "select seats from public.dining_tables where number = 1")).seats;
+    const table = await one<{ id: string }>(db, "select id from public.dining_tables where number = 1");
+
+    const updated = await as(db, ADMIN_ID, () =>
+      db.query<{ number: number }>("update public.dining_tables set seats = 6 where id = $1 returning number", [table.id]),
+    );
+    expect(updated.rows).toEqual([{ number: 1 }]);
+    expect(await seats()).toBe(6);
+
+    const byWaiter = await as(db, MOZO_ID, () => db.query("update public.dining_tables set seats = 2 where id = $1", [table.id]));
+    expect(byWaiter.affectedRows).toBe(0);
+    await expect(
+      as(db, OUTSIDER_ID, () => db.query("update public.dining_tables set seats = 2 where id = $1", [table.id])),
+    ).resolves.toMatchObject({ affectedRows: 0 });
+    await expect(as(db, "anon", () => db.query("update public.dining_tables set seats = 2"))).rejects.toThrow(
+      /permission denied/,
+    );
+    expect(await seats()).toBe(6);
+
+    for (const bad of [0, 31]) {
+      await expect(
+        as(db, ADMIN_ID, () => db.query("update public.dining_tables set seats = $1 where id = $2", [bad, table.id])),
+      ).rejects.toThrow(/check constraint/);
+    }
+    expect(await seats()).toBe(6);
+  });
+
   it("nadie cambia el token de una mesa por update directo", async () => {
     await expect(
       as(db, ADMIN_ID, () => db.query("update public.dining_tables set token = repeat('a', 32) where number = 1")),

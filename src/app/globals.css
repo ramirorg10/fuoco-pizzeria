@@ -1,54 +1,167 @@
 @import "tailwindcss";
 
+/*
+ * Sistema visual de Fuoco.
+ * Base crema/hueso en claro y carbón cálido en oscuro; acento rojo tomate → naranja brasa;
+ * verde albahaca para los estados OK. Todos los pares texto/fondo cumplen AA (≥ 4.5:1).
+ */
 :root {
-  --background: #fbf6ee;
+  --background: #faf6ef;
   --surface: #ffffff;
-  --foreground: #1c1917;
-  --muted: #57534e;
-  --border: #e7e0d6;
-  --accent: #b3261e;
-  --accent-hover: #8c1d18;
+  --surface-2: #f3ece1;
+  --foreground: #1f1916;
+  --muted: #675a50;
+  --border: #e8dfd2;
+  --border-strong: #d6cabb;
+
+  --accent: #c2341b;
+  --accent-hover: #a02812;
   --accent-contrast: #ffffff;
-  --accent-soft: #fde8e4;
-  --danger: #be123c;
-  --success: #15803d;
+  --accent-soft: #fde9e1;
+  --accent-ink: #9a2a12;
+  --ember: #ec6a1c;
+  /* Degradé de superficies con texto blanco encima (≥ 4.5:1 en todo el recorrido). */
+  --brand-from: #b42e18;
+  --brand-to: #c74a12;
+  /* Final del degradé de títulos grandes sobre el fondo crema (≥ 3:1). */
+  --brand-text-to: #cf4c14;
+
+  --basil: #2c7a4b;
+  --basil-soft: #e2f2e7;
+  --amber: #9a5a05;
+  --amber-soft: #fdf0d3;
+  --sky: #1c679b;
+  --sky-soft: #e2eff9;
+  --danger: #b91c3c;
+  --danger-soft: #fde6ea;
+  --success: var(--basil);
+
+  --shadow-color: 32 20% 30%;
+  --grain: rgb(194 52 27 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1c1917;
-    --surface: #292524;
-    --foreground: #f5f5f4;
-    --muted: #a8a29e;
-    --border: #44403c;
-    --accent: #f87171;
-    --accent-hover: #fca5a5;
-    --accent-contrast: #1c1917;
-    --accent-soft: #3f1210;
-    --danger: #f87171;
-    --success: #4ade80;
+    --background: #15110e;
+    --surface: #201a16;
+    --surface-2: #2a221d;
+    --foreground: #f6efe6;
+    --muted: #b6a796;
+    --border: #372d26;
+    --border-strong: #4a3d34;
+
+    --accent: #ff7a52;
+    --accent-hover: #ff9774;
+    --accent-contrast: #1c0f09;
+    --accent-soft: #3a1b12;
+    --accent-ink: #ffab8f;
+    --ember: #ffa04a;
+    --brand-from: #b42e18;
+    --brand-to: #c74a12;
+    --brand-text-to: #ffa04a;
+
+    --basil: #74d39b;
+    --basil-soft: #15301f;
+    --amber: #f6b955;
+    --amber-soft: #3a2a10;
+    --sky: #82c4f2;
+    --sky-soft: #132a3c;
+    --danger: #fb7d93;
+    --danger-soft: #3d1520;
+
+    --shadow-color: 20 40% 2%;
+    --grain: rgb(255 122 82 / 0.07);
   }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-ember: var(--ember);
+  --color-basil: var(--basil);
+  --color-basil-soft: var(--basil-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
   --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
+
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-serif-display);
+
+  --shadow-soft:
+    0 1px 2px hsl(var(--shadow-color) / 0.06), 0 2px 6px -2px hsl(var(--shadow-color) / 0.08),
+    0 8px 24px -12px hsl(var(--shadow-color) / 0.12);
+  --shadow-lift:
+    0 2px 4px hsl(var(--shadow-color) / 0.06), 0 10px 20px -6px hsl(var(--shadow-color) / 0.14),
+    0 24px 48px -20px hsl(var(--shadow-color) / 0.22);
+  --shadow-glow: 0 8px 24px -8px rgb(194 52 27 / 0.45);
+}
+
+@theme {
+  --animate-pop: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-rise: rise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.28);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: light dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-feature-settings: "ss01", "cv11";
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 :focus-visible {
@@ -56,34 +169,111 @@ body {
   outline-offset: 2px;
 }
 
+::selection {
+  background: var(--accent-soft);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------- Utilidades propias */
+
+/* Fondo cálido sutil para pantallas centradas (login, errores…). */
+@utility bg-warm {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 30rem at 50% -10%, var(--grain), transparent 70%),
+    radial-gradient(30rem 20rem at 100% 100%, var(--grain), transparent 70%);
+}
+
+/* Degradé de marca: tomate → brasa. */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-to) 100%);
+}
+
+@utility text-brand {
+  background-image: linear-gradient(120deg, var(--accent) 10%, var(--brand-text-to) 90%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+@utility display {
+  font-family: var(--font-serif-display), ui-serif, Georgia, serif;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-[0.14em] text-accent-ink uppercase;
+}
+
 @utility input {
-  @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:opacity-60;
+  @apply w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-foreground shadow-[inset_0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/20 focus:outline-none disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20;
 }
 
 @utility label {
-  @apply mb-1 block text-sm font-medium text-foreground;
+  @apply mb-1.5 block text-sm font-medium text-foreground;
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap transition duration-150 select-none disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98];
 }
 
 @utility btn-primary {
-  @apply btn bg-accent text-accent-contrast hover:bg-accent-hover;
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold whitespace-nowrap text-accent-contrast shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_6px_16px_-8px_rgb(194_52_27/0.7)] transition duration-150 select-none hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98] motion-safe:disabled:translate-y-0;
 }
 
 @utility btn-secondary {
-  @apply btn border border-border bg-surface text-foreground hover:bg-accent-soft;
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-4 py-2 text-sm font-semibold whitespace-nowrap text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition duration-150 select-none hover:border-accent/50 hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98];
+}
+
+@utility btn-ghost {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold whitespace-nowrap text-foreground transition duration-150 select-none hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98];
 }
 
 @utility btn-danger {
-  @apply btn bg-danger text-white hover:opacity-90;
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-danger px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition duration-150 select-none hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98] dark:text-[#1c0f09];
+}
+
+@utility btn-sm {
+  @apply min-h-8 rounded-lg px-3 py-1 text-xs;
 }
 
 @utility card {
-  @apply rounded-xl border border-border bg-surface shadow-sm;
+  @apply rounded-2xl border border-border bg-surface shadow-soft;
+}
+
+@utility card-hover {
+  @apply transition duration-200 hover:border-border-strong hover:shadow-lift motion-safe:hover:-translate-y-0.5;
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
+}
+
+@utility glass {
+  @apply border-border/70 bg-background/80 backdrop-blur-xl backdrop-saturate-150 supports-[backdrop-filter]:bg-background/70;
+}
+
+@utility skeleton {
+  @apply rounded-2xl bg-surface-2 motion-safe:animate-shimmer;
 }
 
 @utility field-error {
-  @apply mt-1 text-sm text-danger;
+  @apply mt-1.5 text-sm font-medium text-danger;
 }

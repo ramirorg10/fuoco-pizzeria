@@ -64,3 +64,30 @@ Sugerencias aplicadas por el Orquestador antes del commit:
 - la regla `no-unused-vars` pasa a `error`.
 
 **Tarea 1 terminada.**
+
+---
+
+## Tarea 2 · Rediseño, logo, lugares editables y fotos de las pizzas
+
+Pedido de la persona tras ver la app en producción: diseño más moderno y logo propio, poder editar
+los comensales de cada mesa desde «Mesas y QR», y una foto de cada pizza que corresponda a su nombre.
+El Orquestador eligió y verificó en el navegador una foto de Unsplash por pizza (el contenedor no
+tiene red hacia Unsplash) y se las pasó a Develop.
+
+### Vuelta 1 · Testing → **FALLA**
+Comprobaciones: lint ✅ · typecheck ✅ · test ✅ (191) · build ⚠️ · D-01 ❌, resto ✅ o N/A
+
+- [D-01] `src/app/layout.tsx`: el build avisa que falta `metadataBase` (lo exige la nueva imagen OG)
+  y las URLs sociales resolvían a `localhost`.
+
+Sugerencias que el Orquestador reenvió también: `remotePatterns` limitado a `/photo-**`, `alt=""`
+en la miniatura de la carta y región `role="status"` fija en la mesa.
+
+### Vuelta 2 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (196) · build ✅ sin avisos · D-01…D-20 ✅ o N/A
+
+- `metadataBase` resuelto con `NEXT_PUBLIC_SITE_URL` → `VERCEL_PROJECT_PRODUCTION_URL` → localhost,
+  validado en `env.ts` y documentado.
+- Sugerencias de la vuelta 1 aplicadas.
+
+**Tarea 2 terminada.**

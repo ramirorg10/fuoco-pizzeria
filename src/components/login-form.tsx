@@ -56,7 +56,7 @@ export function LoginForm({ action, next }: Props) {
         <FieldError id="password-error" message={errors.password} />
       </div>
 
-      <SubmitButton className="btn-primary w-full" pendingLabel="Entrando…">
+      <SubmitButton className="btn-primary min-h-11 w-full text-base" pendingLabel="Entrando…">
         Entrar
       </SubmitButton>
     </form>

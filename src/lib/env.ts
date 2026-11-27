@@ -18,6 +18,13 @@ const optionalEnvSchema = z.object({
     .transform((url) => url.replace(/\/+$/, ""))
     .optional()
     .catch(undefined),
+  /** Variable de sistema de Vercel (dominio de producción, sin protocolo). Disponible en el build. */
+  VERCEL_PROJECT_PRODUCTION_URL: z
+    .string()
+    .max(253)
+    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i)
+    .optional()
+    .catch(undefined),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -48,5 +55,6 @@ export function getOptionalEnv(): OptionalEnv {
   return optionalEnvSchema.parse({
     DEMO_TABLE_TOKEN: process.env.DEMO_TABLE_TOKEN || undefined,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || undefined,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL || undefined,
   });
 }

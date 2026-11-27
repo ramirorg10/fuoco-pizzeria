@@ -37,14 +37,16 @@ cliente nunca ve salvo cuando un producto se agota.
 **Administrador** (además de lo anterior)
 - **Carta y stock** (`/panel/carta`): ajustes rápidos −1/+1/+10 (atómicos), alertas de stock bajo,
   alta y edición de productos y ocultar productos. Un stock vacío significa «sin control», por ejemplo para bebidas.
-- **Mesas y QR** (`/panel/mesas`): crear mesas, QR listos para imprimir, **regenerar QR** (invalida
-  el anterior al instante) y deshabilitar mesas.
+- **Mesas y QR** (`/panel/mesas`): crear mesas, editar sus lugares (stepper −/+ en cada tarjeta),
+  QR listos para imprimir con el logo, **regenerar QR** (invalida el anterior al instante) y deshabilitar mesas.
 
 ## Stack
 
 - **Next.js 16** (App Router, Server Components, Server Actions, `proxy.ts`), **React 19** y **TypeScript** estricto.
 - **Supabase**: Postgres, Auth y Realtime en el plan gratuito.
-- **Tailwind CSS 4**, con tema claro y oscuro automático.
+- **Tailwind CSS 4**, con tema claro y oscuro automático. Tokens de diseño en `src/app/globals.css`
+  (`@theme` + `@utility`); logo propio en SVG (`src/components/brand/logo.tsx`) e íconos de la app
+  generados con las convenciones de Next (`icon.svg`, `apple-icon.tsx`, `opengraph-image.tsx`, `manifest.ts`).
 - **Zod** para validar cualquier entrada externa.
 - **Vitest + Testing Library**, y **PGlite** para probar la base de datos real en memoria.
 - **GitHub Actions** (CI) y **Vercel** (hosting gratuito).
@@ -146,7 +148,8 @@ npm run dev                  # http://localhost:3000
 1. Importá el repositorio en Vercel. Detecta Next.js solo.
 2. Variables de entorno: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
    Opcionales: `DEMO_TABLE_TOKEN` (botón de la portada) y `NEXT_PUBLIC_SITE_URL` (dominio de
-   producción para los QR impresos).
+   producción para los QR impresos y las URLs absolutas de la imagen Open Graph). Si no la definís,
+   la metadata usa `VERCEL_PROJECT_PRODUCTION_URL`, que Vercel define solo en cada build.
 3. **Settings › Deployment Protection › Vercel Authentication: desactivado**, para que la URL de
    producción sea pública.
 
@@ -163,5 +166,8 @@ npm run dev                  # http://localhost:3000
 - Precios en **centavos** (enteros) para evitar errores de redondeo, mostrados en pesos argentinos.
 - La **Mesa 1 de demo** usa un token fijo, conocido y público, para que la portada pueda enlazarla.
   En un local real se regenera su QR desde «Mesas y QR» después de cargar los datos.
+- **Fotos de las pizzas: Unsplash** (licencia Unsplash, uso libre), servidas desde su CDN
+  (`images.unsplash.com`) con `next/image`; no se guardan en el repo. Los productos sin foto
+  (bebidas o pizzas nuevas) muestran una ilustración por categoría.
 - El cliente ve «Sin stock» pero **nunca cuántas unidades quedan**. Si pide más de lo que hay,
   el mensaje nombra el producto sin dar la cifra.

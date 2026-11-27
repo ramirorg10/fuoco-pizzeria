@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,7 +80,7 @@ describe("TableApp", () => {
 
     await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
     await user.click(screen.getAllByRole("button", { name: "Sumar Muzzarella" })[0]);
-    expect(screen.getByRole("link", { name: /Ver pedido \(2 productos\)/ })).toHaveTextContent("$ 24.000");
+    expect(screen.getByRole("link", { name: "Ver pedido · 2 productos · $ 24.000" })).toHaveTextContent("$ 24.000");
 
     await user.type(screen.getByLabelText(/Aclaraciones para la cocina/), "Sin aceitunas");
     await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
@@ -90,7 +90,8 @@ describe("TableApp", () => {
       items: [{ productId: MUZZA, quantity: 2 }],
       notes: "Sin aceitunas",
     });
-    expect(await screen.findByRole("status")).toHaveTextContent("¡Pedido enviado a la cocina!");
+    // La región de avisos está siempre montada: se espera a que tenga el texto.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("¡Pedido enviado a la cocina!"));
     expect(screen.getByTestId("table-total")).toHaveTextContent("$ 24.000");
     expect(screen.getByText("Recibido")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar pedido" })).not.toBeInTheDocument();
@@ -163,6 +164,7 @@ describe("TableApp", () => {
     await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
     await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/conexión/);
-    expect(screen.getByRole("button", { name: "Enviar pedido" })).toBeEnabled();
+    // El aviso puede pintarse un instante antes de que termine la transición («Enviando…»).
+    expect(await screen.findByRole("button", { name: "Enviar pedido" })).toBeEnabled();
   });
 });

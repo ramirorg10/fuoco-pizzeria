@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Fraunces } from "next/font/google";
 
+import { getMetadataBase } from "@/lib/metadata-base";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -8,15 +9,20 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-serif-display", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: SITE.name, template: `%s · ${SITE.name}` },
+  metadataBase: getMetadataBase(),
+  title: { default: `${SITE.name} · ${SITE.tagline}`, template: `%s · ${SITE.name}` },
   description: SITE.description,
+  applicationName: SITE.name,
+  appleWebApp: { title: SITE.name, capable: true, statusBarStyle: "default" },
+  openGraph: { siteName: SITE.name, locale: "es_AR", type: "website" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf7f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1917" },
+    { media: "(prefers-color-scheme: light)", color: "#faf6ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#15110e" },
   ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,14 +31,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <a
           href="#contenido"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold focus:shadow-lift"
         >
           Saltar al contenido
         </a>
         {children}
-        <footer className="border-t border-border py-6 text-center text-sm text-muted print:hidden">
-          {SITE.name} · {SITE.tagline}
-        </footer>
       </body>
     </html>
   );

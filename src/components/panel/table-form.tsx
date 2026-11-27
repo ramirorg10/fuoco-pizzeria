@@ -17,7 +17,7 @@ export function TableForm({ action, suggestedNumber }: Props) {
   const errors = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} className="card flex flex-wrap items-end gap-4 p-4 print:hidden" noValidate key={state.message ?? "nuevo"}>
+    <form action={formAction} className="card flex flex-wrap items-end gap-4 p-5 print:hidden" noValidate key={state.message ?? "nuevo"}>
       <div>
         <label htmlFor="number" className="label">
           Número de mesa
@@ -48,10 +48,14 @@ export function TableForm({ action, suggestedNumber }: Props) {
         />
         <FieldError id="seats-error" message={errors.seats} />
       </div>
-      <SubmitButton pendingLabel="Creando…">Agregar mesa</SubmitButton>
-      <div className="w-full">
-        <FormMessage state={state} />
-      </div>
+      <SubmitButton className="btn-primary min-h-11" pendingLabel="Creando…">
+        Agregar mesa
+      </SubmitButton>
+      {state.message && (
+        <div className="w-full">
+          <FormMessage state={state} />
+        </div>
+      )}
     </form>
   );
 }

@@ -9,6 +9,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  images: {
+    // Fotos de la carta: CDN de Unsplash (licencia Unsplash). Nada más se optimiza.
+    // Objeto (no `new URL`) para no fijar `search`: las URLs de Unsplash llevan parámetros (?auto=…&w=…).
+    remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com", pathname: "/photo-**" }],
+    qualities: [75],
+    formats: ["image/avif", "image/webp"],
+  },
   turbopack: {
     rules: {
       "*.css": {

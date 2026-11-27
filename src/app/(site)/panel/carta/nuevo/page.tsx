@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ProductForm } from "@/components/panel/product-form";
 import { requireAdmin } from "@/lib/staff/session";
@@ -9,8 +10,11 @@ export const metadata: Metadata = { title: "Nuevo producto" };
 export default async function NewProductPage() {
   await requireAdmin();
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="font-serif text-3xl font-semibold">Nuevo producto</h1>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Link href="/panel/carta" className="btn-ghost btn-sm -ml-3 text-muted">
+        ← Volver a la carta
+      </Link>
+      <h1 className="display text-4xl font-semibold">Nuevo producto</h1>
       <ProductForm
         action={createProduct}
         submitLabel="Crear producto"

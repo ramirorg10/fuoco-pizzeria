@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProductForm } from "@/components/panel/product-form";
@@ -18,8 +19,11 @@ export default async function EditProductPage({ params }: PageProps<"/panel/cart
   if (!product) notFound();
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="font-serif text-3xl font-semibold">Editar {product.name}</h1>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Link href="/panel/carta" className="btn-ghost btn-sm -ml-3 text-muted">
+        ← Volver a la carta
+      </Link>
+      <h1 className="display text-4xl font-semibold">Editar {product.name}</h1>
       <ProductForm
         action={updateProduct.bind(null, product.id)}
         submitLabel="Guardar cambios"

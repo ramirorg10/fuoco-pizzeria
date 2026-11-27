@@ -34,7 +34,7 @@ export function ProductForm({ action, defaults, submitLabel }: Props) {
 
   return (
     // key: al volver con errores, React resetea el form; rehidratamos con los valores enviados.
-    <form action={formAction} className="card space-y-5 p-6" noValidate key={JSON.stringify(state.values ?? {})}>
+    <form action={formAction} className="card space-y-6 p-5 sm:p-8" noValidate key={JSON.stringify(state.values ?? {})}>
       <FormMessage state={state} />
 
       <div>
@@ -127,12 +127,26 @@ export function ProductForm({ action, defaults, submitLabel }: Props) {
         </div>
       </div>
 
-      <label className="flex items-center gap-2">
-        <input type="checkbox" name="is_active" defaultChecked={state.values ? state.values.is_active === "on" : defaults.is_active} className="h-4 w-4 accent-[var(--accent)]" />
-        <span className="text-sm font-medium">Visible en la carta</span>
-      </label>
+      <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2/60 p-4">
+        <input
+          id="is_active"
+          type="checkbox"
+          name="is_active"
+          defaultChecked={state.values ? state.values.is_active === "on" : defaults.is_active}
+          aria-describedby="is_active-hint"
+          className="mt-0.5 h-5 w-5 cursor-pointer rounded accent-[var(--accent)]"
+        />
+        <div>
+          <label htmlFor="is_active" className="block cursor-pointer text-sm font-semibold">
+            Visible en la carta
+          </label>
+          <p id="is_active-hint" className="text-xs text-muted">
+            Si lo ocultás, el cliente no lo ve, pero se conserva con su stock.
+          </p>
+        </div>
+      </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3 border-t border-border pt-6">
         <SubmitButton pendingLabel="Guardando…">{submitLabel}</SubmitButton>
         <Link href="/panel/carta" className="btn-secondary">
           Cancelar

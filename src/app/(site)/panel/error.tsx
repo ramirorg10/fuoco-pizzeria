@@ -1,13 +1,27 @@
 "use client";
 
+import { StatusIcon, StatusScreen } from "@/components/brand/status-screen";
+import { AlertIcon, RefreshIcon } from "@/components/icons";
+
 export default function PanelError({ reset }: { error: Error; reset: () => void }) {
   return (
-    <section role="alert" className="card mx-auto max-w-md space-y-3 p-6 text-center">
-      <h2 className="text-lg font-semibold">No pudimos cargar el panel</h2>
-      <p className="text-sm text-muted">Puede ser un corte de conexión con la base de datos. Probá de nuevo.</p>
-      <button type="button" className="btn-primary" onClick={reset}>
-        Reintentar
-      </button>
-    </section>
+    <StatusScreen
+      role="alert"
+      headingLevel={2}
+      title="No pudimos cargar el panel"
+      visual={
+        <StatusIcon>
+          <AlertIcon className="h-7 w-7" />
+        </StatusIcon>
+      }
+      actions={
+        <button type="button" className="btn-primary" onClick={reset}>
+          <RefreshIcon className="h-4 w-4" />
+          Reintentar
+        </button>
+      }
+    >
+      <p className="text-sm">Puede ser un corte de conexión con la base de datos. Probá de nuevo.</p>
+    </StatusScreen>
   );
 }

@@ -1,13 +1,20 @@
 import Link from "next/link";
 
+import { StatusScreen } from "@/components/brand/status-screen";
+
 export default function NotFound() {
   return (
-    <main id="contenido" className="mx-auto max-w-md flex-1 space-y-4 px-4 py-16 text-center">
-      <p className="font-serif text-6xl font-semibold text-accent">404</p>
-      <h1 className="text-xl font-semibold">Esta página no existe</h1>
-      <Link href="/" className="btn-primary">
-        Volver al inicio
-      </Link>
-    </main>
+    <StatusScreen
+      standalone
+      title="Esta página no existe"
+      visual={<p className="display text-brand text-7xl font-semibold tabular">404</p>}
+      actions={
+        <Link href="/" className="btn-primary">
+          Volver al inicio
+        </Link>
+      }
+    >
+      <p>Puede que el enlace esté mal escrito o que la página ya no esté disponible.</p>
+    </StatusScreen>
   );
 }

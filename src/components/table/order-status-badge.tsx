@@ -1,15 +1,17 @@
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/menu/types";
 
-const STYLES: Record<OrderStatus, string> = {
-  received: "bg-sky-100 text-sky-900 dark:bg-sky-900/60 dark:text-sky-100",
-  preparing: "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100",
-  delivered: "bg-green-100 text-green-900 dark:bg-green-900/60 dark:text-green-100",
-  cancelled: "bg-stone-200 text-stone-700 line-through dark:bg-stone-700 dark:text-stone-200",
+export const ORDER_STATUS_STYLES: Record<OrderStatus, { chip: string; dot: string; bar: string }> = {
+  received: { chip: "bg-sky-soft text-sky", dot: "bg-sky", bar: "bg-sky" },
+  preparing: { chip: "bg-amber-soft text-amber", dot: "bg-amber", bar: "bg-amber" },
+  delivered: { chip: "bg-basil-soft text-basil", dot: "bg-basil", bar: "bg-basil" },
+  cancelled: { chip: "bg-surface-2 text-muted line-through", dot: "bg-muted", bar: "bg-border-strong" },
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+  const style = ORDER_STATUS_STYLES[status];
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLES[status]}`}>
+    <span className={`chip ${style.chip}`}>
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${style.dot} ${status === "preparing" ? "motion-safe:animate-pulse" : ""}`} />
       {ORDER_STATUS_LABELS[status]}
     </span>
   );

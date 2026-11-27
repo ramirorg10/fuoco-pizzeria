@@ -7,7 +7,7 @@ import { z } from "zod";
 import { zodFieldErrors } from "@/lib/auth/schema";
 import type { FormState } from "@/lib/forms";
 import type { OrderStatus } from "@/lib/menu/types";
-import { readProductForm, productFormSchema, stockDeltaSchema, tableFormSchema, uuidSchema } from "@/lib/menu/product-schema";
+import { readProductForm, productFormSchema, stockDeltaSchema, tableFormSchema, tableSeatsSchema, uuidSchema } from "@/lib/menu/product-schema";
 import { requireAdmin, requireStaff } from "@/lib/staff/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -178,4 +178,30 @@ export async function setTableActive(tableId: string, active: boolean): Promise<
   if (error) return dbError("setTableActive", error);
   if (data.length === 0) return { ok: false, message: "La mesa no existe." };
   return done(active ? "Mesa habilitada." : "Mesa deshabilitada: su QR deja de funcionar.", "/panel/mesas");
+}
+
+export async function updateTableSeats(tableId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const raw = { seats: String(formData.get("seats") ?? "") };
+  const parsed = tableSeatsSchema.safeParse({ tableId, seats: raw.seats });
+  if (!parsed.success) {
+    const fieldErrors = zodFieldErrors(parsed.error);
+    if (fieldErrors.tableId) return { status: "error", message: "Mesa no válida.", values: raw };
+    return { status: "error", fieldErrors, values: raw };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("dining_tables")
+    .update({ seats: parsed.data.seats })
+    .eq("id", parsed.data.tableId)
+    .select("number");
+  if (error) {
+    const failure = dbError("updateTableSeats", error);
+    return { status: "error", message: failure.message, values: raw };
+  }
+  if (data.length === 0) return { status: "error", message: "La mesa no existe.", values: raw };
+  revalidatePath("/panel/mesas");
+  revalidatePath("/panel");
+  const seats = parsed.data.seats;
+  return { status: "success", message: `Mesa ${data[0].number}: ${seats} ${seats === 1 ? "lugar" : "lugares"}.` };
 }

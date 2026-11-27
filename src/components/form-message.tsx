@@ -1,3 +1,4 @@
+import { AlertIcon, CheckIcon } from "@/components/icons";
 import type { FormState } from "@/lib/forms";
 
 export function FormMessage({ state }: { state: FormState }) {
@@ -6,11 +7,12 @@ export function FormMessage({ state }: { state: FormState }) {
   return (
     <p
       role={isError ? "alert" : "status"}
-      className={`rounded-lg border px-3 py-2 text-sm ${
-        isError ? "border-danger/40 text-danger" : "border-success/40 text-success"
+      className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
+        isError ? "border-danger/30 bg-danger-soft text-danger" : "border-basil/30 bg-basil-soft text-basil"
       }`}
     >
-      {state.message}
+      {isError ? <AlertIcon className="mt-px h-4 w-4 shrink-0" /> : <CheckIcon className="mt-px h-4 w-4 shrink-0" />}
+      <span>{state.message}</span>
     </p>
   );
 }

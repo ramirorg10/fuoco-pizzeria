@@ -53,6 +53,10 @@ export function readProductForm(formData: FormData) {
   return { raw, input: { ...raw, is_active: isActive } };
 }
 
+/** Rango de lugares por mesa (igual que el `check` de `dining_tables.seats`). */
+export const SEATS_MIN = 1;
+export const SEATS_MAX = 30;
+
 export const tableFormSchema = z.object({
   number: optionalInt("El número", 1, 999).transform((value, ctx) => {
     if (value === null) {
@@ -61,7 +65,19 @@ export const tableFormSchema = z.object({
     }
     return value;
   }),
-  seats: optionalInt("Los lugares", 1, 30).transform((value) => value ?? 4),
+  seats: optionalInt("Los lugares", SEATS_MIN, SEATS_MAX).transform((value) => value ?? 4),
+});
+
+/** Edición de los lugares de una mesa existente: id de la mesa y lugares obligatorios. */
+export const tableSeatsSchema = z.object({
+  tableId: z.uuid({ message: "Mesa no válida" }),
+  seats: optionalInt("Los lugares", SEATS_MIN, SEATS_MAX).transform((value, ctx) => {
+    if (value === null) {
+      ctx.addIssue({ code: "custom", message: "Indicá cuántos lugares tiene la mesa" });
+      return z.NEVER;
+    }
+    return value;
+  }),
 });
 
 export const uuidSchema = z.uuid();
