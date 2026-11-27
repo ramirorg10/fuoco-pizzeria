@@ -81,19 +81,19 @@ describe("TableApp", () => {
     expect(within(within(muzza).getByRole("list", { name: "Etiquetas" })).getByText("Vegetariano")).toBeInTheDocument();
     expect(within(muzza).getByText("Contiene: gluten, lactosa")).toBeInTheDocument();
     expect(within(screen.getByRole("listitem", { name: "Rúcula y crudo" })).queryByRole("list", { name: "Etiquetas" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Preguntale a Fuoco" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pregúntele a Fuoco" })).toBeInTheDocument();
   });
 
   it("desde el chat llama al mozo con la consulta y el aviso queda visible sobre el panel", async () => {
     vi.mocked(fetch).mockResolvedValue(
-      new Response(JSON.stringify({ answer: "No lo sé, preguntale al mozo.", needsWaiter: true })),
+      new Response(JSON.stringify({ answer: "No lo sé. Si desea, toque Llamar al mozo.", needsWaiter: true })),
     );
     const actions = fakeActions();
     const user = userEvent.setup();
     render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
 
-    await user.click(screen.getByRole("button", { name: "Preguntale a Fuoco" }));
-    const chat = screen.getByRole("dialog", { name: "Preguntale a Fuoco" });
+    await user.click(screen.getByRole("button", { name: "Pregúntele a Fuoco" }));
+    const chat = screen.getByRole("dialog", { name: "Pregúntele a Fuoco" });
     await user.click(within(chat).getByRole("button", { name: "¿Qué es apto celíaco?" }));
     await user.click(await within(chat).findByRole("button", { name: "Llamar al mozo" }));
 
@@ -106,6 +106,65 @@ describe("TableApp", () => {
 
     await user.click(within(chat).getByRole("button", { name: "Cerrar chat" }));
     expect(status.parentElement).not.toHaveClass("top-4");
+  });
+
+  it("desde el chat, «Confirmar pedido» usa la misma acción que el carrito y refresca la mesa", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          answer: "Le armé el pedido. ¿Lo confirma?",
+          needsWaiter: false,
+          order: { items: [{ productId: MUZZA, name: "Muzzarella", quantity: 2, unitPriceCents: 1200000 }] },
+        }),
+      ),
+    );
+    const actions = fakeActions();
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Pregúntele a Fuoco" }));
+    const chat = screen.getByRole("dialog", { name: "Pregúntele a Fuoco" });
+    await user.type(within(chat).getByRole("textbox", { name: "Su pregunta o pedido" }), "dos muzzas{Enter}");
+    const card = await within(chat).findByRole("region", { name: "Pedido propuesto" });
+    await user.click(within(card).getByRole("button", { name: "Confirmar pedido" }));
+
+    expect(await within(chat).findByText("Listo, su pedido ya está en la cocina. Puede seguirlo en «Mi mesa».")).toBeInTheDocument();
+    expect(actions.placeOrder).toHaveBeenCalledExactlyOnceWith({ token: TOKEN, items: [{ productId: MUZZA, quantity: 2 }] });
+    // El estado devuelto por la acción se aplica como en el pedido normal.
+    expect(screen.getByRole("button", { name: /Mi mesa/ })).toHaveTextContent("$ 24.000");
+    expect(within(card).getByText("Pedido enviado")).toBeInTheDocument();
+  });
+
+  it("desde el chat, «Agregar al carrito» suma las líneas al carrito existente para editarlas", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          answer: "Le armé el pedido.",
+          needsWaiter: false,
+          order: {
+            items: [
+              { productId: MUZZA, name: "Muzzarella", quantity: 2, unitPriceCents: 1200000 },
+              { productId: AGUA, name: "Agua sin gas", quantity: 1, unitPriceCents: 250000 },
+            ],
+          },
+        }),
+      ),
+    );
+    const actions = fakeActions();
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
+    await user.click(screen.getByRole("button", { name: "Pregúntele a Fuoco" }));
+    const chat = screen.getByRole("dialog", { name: "Pregúntele a Fuoco" });
+    await user.type(within(chat).getByRole("textbox", { name: "Su pregunta o pedido" }), "dos muzzas y un agua{Enter}");
+    const card = await within(chat).findByRole("region", { name: "Pedido propuesto" });
+    await user.click(within(card).getByRole("button", { name: "Agregar al carrito" }));
+    await user.click(within(chat).getByRole("button", { name: "Cerrar chat" }));
+
+    // 1 que ya estaba + 2 del chat, más el agua: 4 productos, $ 38.500.
+    expect(screen.getByRole("link", { name: "Ver pedido · 4 productos · $ 38.500" })).toBeInTheDocument();
+    expect(actions.placeOrder).not.toHaveBeenCalled();
   });
 
   it("arma el pedido, lo envía con las notas y pasa a «Mi mesa» con el total", async () => {

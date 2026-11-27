@@ -186,3 +186,20 @@ Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (311) · bu
 La migración `20261127040000_pizza_sin_tacc.sql` (idempotente) la aplicó el Orquestador en Supabase.
 
 **Tarea 7 terminada.**
+
+---
+
+## Tarea 8 · Pedir desde el chat, con confirmación y trato de usted
+
+Pedidos de la persona: poder pedir desde el chat, siempre confirmando antes de enviar; que el chat
+trate de usted; y que el bot no diga que ya avisó al mozo (solo pasa si el cliente toca el botón).
+
+### Vuelta 1 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (371) · build ✅ sin avisos
+
+- El modelo propone; el servidor valida contra la carta real; solo «Confirmar pedido» escribe, y
+  usa la misma Server Action `placeOrder` que el carrito.
+- Sugerencias anotadas para más adelante: mensajes de Zod del chat aún en voseo (no visibles) y
+  «Agregar al carrito» en dos tarjetas seguidas sin re-render.
+
+**Tarea 8 terminada.**

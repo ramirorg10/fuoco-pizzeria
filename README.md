@@ -29,9 +29,13 @@ cliente nunca ve salvo cuando un producto se agota.
 - Si un producto se agota mientras armás el pedido, la app te avisa y lo saca del carrito.
 - Cada producto muestra sus **etiquetas** (Sin TACC, Vegetariano, Vegano, Picante, Sin lactosa) y
   qué **alérgenos** contiene.
-- **Preguntale a Fuoco**: un chat (Google Gemini) que responde sobre la carta —celíacos, ingredientes,
-  vegetariano, qué pica— usando solo los datos cargados. Si no lo sabe, lo dice y ofrece
-  **«Llamar al mozo»**, que le manda la pregunta al panel del personal.
+- **Pregúntele a Fuoco**: un chat (Google Gemini) que responde sobre la carta —celíacos, ingredientes,
+  vegetariano, qué pica— usando solo los datos cargados y tratando al cliente de usted. Si no lo sabe,
+  lo dice y ofrece **«Llamar al mozo»**, que le manda la pregunta al panel del personal.
+- **Pedir desde el chat**: «quiero 2 muzzarellas y una cerveza» arma una propuesta con cantidades,
+  precios y total. **Nunca se pide nada sin tocar «Confirmar pedido»**, que usa la misma acción y
+  validaciones que el carrito (stock, mesa, cuenta pedida). «Agregar al carrito» la pasa al carrito
+  para editarla antes de enviar.
 
 **Mozo** (`/panel`)
 - Salón en vivo: mesas libres, ocupadas, llamando o pidiendo la cuenta, con su consumo.
@@ -127,7 +131,7 @@ npm run check     # lint + typecheck + test + build (lo mismo que la CI)
   consultas al mozo y que Realtime caído
   no rompa nada.
 - **Lógica** (`src/lib/__tests__`): carrito, precios, mensajes, vista del salón, validaciones y redirecciones seguras.
-- **Componentes** (`src/components/__tests__`): flujo completo del cliente, chat «Preguntale a Fuoco»,
+- **Componentes** (`src/components/__tests__`): flujo completo del cliente, chat «Pregúntele a Fuoco» (con pedidos),
   botones de acción y login, usando Testing Library como lo haría un usuario.
 - **API** (`tests/api`): la ruta del chat con `fetch` simulado (respuesta correcta, error, timeout,
   sin clave, límite de frecuencia y token inválido). Los tests nunca llaman a Gemini de verdad.
@@ -186,6 +190,11 @@ npm run dev                  # http://localhost:3000
 - **Fotos de las pizzas: Unsplash** (licencia Unsplash, uso libre), servidas desde su CDN
   (`images.unsplash.com`) con `next/image`; no se guardan en el repo. Los productos sin foto
   (bebidas o pizzas nuevas) muestran una ilustración por categoría.
+- **El modelo solo propone pedidos**: devuelve ids y cantidades. El servidor los valida contra la carta
+  real (descarta ids inventados o agotados, suma repetidos, tope de 10 por línea y 10 líneas) y pone
+  nombre y precio desde la base. Con la cuenta pedida no ofrece pedidos. El envío es siempre la
+  Server Action `placeOrder`, tras el toque del cliente: el chat no tiene otro camino de escritura.
+- **Trato de usted solo en el chat** (prompt y textos fijos del asistente); el resto de la app mantiene el voseo.
 - **Asistente con Gemini por REST** (`fetch`, sin SDK ni dependencias nuevas) y salida JSON
   estructurada `{ answer, needsWaiter }`. Si la respuesta no se puede interpretar, se trata como «no sé»
   y se ofrece el mozo. El historial vive solo en el navegador de la mesa: no se guarda en la base.

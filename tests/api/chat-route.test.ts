@@ -79,6 +79,78 @@ describe("POST /api/mesa/[token]/chat", () => {
     expect(sent).not.toMatch(/"stock"/);
   });
 
+  describe("pedido propuesto", () => {
+    const FUGAZZETA_ID = "11111111-1111-4111-8111-111111111111";
+    const AGOTADA_ID = "22222222-2222-4222-8222-222222222222";
+    const MENU: TableState = {
+      ...STATE,
+      products: [
+        ...STATE.products,
+        { ...STATE.products[0], id: AGOTADA_ID, name: "Calabresa", available: false, dietary: ["picante"] },
+      ],
+    };
+    const geminiOrder = (items: unknown) =>
+      Response.json({
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ answer: "Le armé el pedido. ¿Lo confirma?", needsWaiter: false, order: { items } }) }] },
+          },
+        ],
+      });
+
+    it("filtra ids inventados, agotados y duplicados, con nombre y precio de la base", async () => {
+      vi.mocked(getTableState).mockResolvedValue(MENU);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          geminiOrder([
+            { productId: FUGAZZETA_ID, quantity: 1 },
+            { productId: "99999999-9999-4999-8999-999999999999", quantity: 3 },
+            { productId: "no-es-un-id", quantity: 1 },
+            { productId: AGOTADA_ID, quantity: 2 },
+            { productId: FUGAZZETA_ID, quantity: 2 },
+          ]),
+        ),
+      );
+      const response = await call(nextToken(), { message: "tres fugazzetas, una calabresa y una pizza de la casa" });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        answer: `Le armé el pedido. ¿Lo confirma? ${CHAT_MESSAGES.orderPartial}`,
+        needsWaiter: false,
+        order: { items: [{ productId: FUGAZZETA_ID, name: "Fugazzeta", quantity: 3, unitPriceCents: 1550000 }] },
+      });
+    });
+
+    it("si no queda nada válido no manda order", async () => {
+      vi.mocked(getTableState).mockResolvedValue(MENU);
+      vi.stubGlobal("fetch", vi.fn(async () => geminiOrder([{ productId: AGOTADA_ID, quantity: 1 }])));
+      const body = await (await call(nextToken(), { message: "una calabresa" })).json();
+      expect(body).toEqual({ answer: CHAT_MESSAGES.orderNothingAvailable, needsWaiter: false });
+      expect(body).not.toHaveProperty("order");
+    });
+
+    it("con la cuenta pedida no manda order y lo explica", async () => {
+      vi.mocked(getTableState).mockResolvedValue({
+        ...MENU,
+        session: { status: "bill_requested", totalCents: 1550000, waiterCalled: false, orders: [] },
+      });
+      vi.stubGlobal("fetch", vi.fn(async () => geminiOrder([{ productId: FUGAZZETA_ID, quantity: 1 }])));
+      const body = await (await call(nextToken(), { message: "una fugazzeta más" })).json();
+      expect(body).toEqual({ answer: CHAT_MESSAGES.billRequested, needsWaiter: true });
+    });
+
+    it("el modelo no puede cambiar nombre ni precio: se ignoran los que mande", async () => {
+      vi.mocked(getTableState).mockResolvedValue(MENU);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => geminiOrder([{ productId: FUGAZZETA_ID, quantity: 1, name: "Gratis", unitPriceCents: 1 }])),
+      );
+      const body = await (await call(nextToken(), { message: "una fugazzeta" })).json();
+      expect(body.order).toEqual({ items: [{ productId: FUGAZZETA_ID, name: "Fugazzeta", quantity: 1, unitPriceCents: 1550000 }] });
+    });
+  });
+
   it("si Gemini falla, responde amable con needsWaiter y sin filtrar detalles ni la clave", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { message: `API key ${KEY} not valid` } }, { status: 400 })));
     const response = await call(nextToken(), { message: "¿Qué pica?" });

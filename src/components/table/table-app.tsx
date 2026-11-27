@@ -15,7 +15,7 @@ import { CartPanel } from "./cart-panel";
 import { InvalidTable } from "./invalid-table";
 import { ProductCard } from "./product-card";
 import { ServiceActions, type ServiceActionsProps } from "./service-actions";
-import { TableChat } from "./table-chat";
+import { TableChat, type ChatOrderItems } from "./table-chat";
 import { TableSummary } from "./table-summary";
 
 export type TableActions = {
@@ -105,6 +105,31 @@ export function TableApp({ token, initialState, actions }: Props) {
         setNotice({ kind: "error", text: "Se cortó la conexión. Revisá tu internet y probá de nuevo." });
       }
     });
+  };
+
+  /**
+   * Pedido confirmado desde el chat: la misma Server Action (y validaciones) que el carrito.
+   * El resultado lo muestra el chat; acá solo se refresca la mesa como en el pedido normal.
+   */
+  const confirmChatOrder = (items: ChatOrderItems) =>
+    new Promise<TableActionResult>((resolve) => {
+      startTransition(async () => {
+        try {
+          const result = await actions.placeOrder({ token, items });
+          if (result.state) applyState(result.state);
+          else if (result.invalidTable) setState(null);
+          resolve(result);
+        } catch {
+          resolve({ ok: false, message: "", state: null });
+        }
+      });
+    });
+
+  /** Suma las líneas del chat al carrito existente (con los mismos topes del carrito). */
+  const addChatOrderToCart = (items: ChatOrderItems) => {
+    for (const item of items) {
+      dispatch({ type: "set", productId: item.productId, quantity: (cart[item.productId] ?? 0) + item.quantity });
+    }
   };
 
   if (!state) {
@@ -250,6 +275,9 @@ export function TableApp({ token, initialState, actions }: Props) {
         raised={showCartBar}
         onCallWaiter={(note) => run(() => actions.callWaiter(token, note.slice(0, 300)))}
         onOpenChange={setChatOpen}
+        canOrder={!billRequested}
+        onConfirmOrder={confirmChatOrder}
+        onAddToCart={addChatOrderToCart}
       />
 
       {/* Avisos (toasts), encima de la barra del carrito, del botón y del panel del chat (con el chat

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { askGemini, parseGeminiResponse } from "@/lib/chat/gemini";
 import { buildGeminiRequest, buildMenuContext, buildSystemInstruction } from "@/lib/chat/prompt";
 import { createRateLimiter } from "@/lib/chat/rate-limit";
-import { CHAT_MESSAGES, chatRequestSchema } from "@/lib/chat/schema";
+import { resolveOrderProposal, validateOrderProposal } from "@/lib/chat/order";
+import { CHAT_MESSAGES, chatOrderErrorMessage, chatReplySchema, chatRequestSchema } from "@/lib/chat/schema";
 import type { MenuProduct } from "@/lib/menu/types";
 
 // `server-only` lanza fuera de un bundle de servidor; en los tests no hay bundler.
@@ -91,7 +92,68 @@ describe("buildSystemInstruction y buildGeminiRequest", () => {
   });
 });
 
+describe("reglas del prompt: mozo, pedidos y trato de usted", () => {
+  const system = buildSystemInstruction([FUGAZZETA, AGUA]);
+
+  it("pide tratar al cliente de usted, nunca de vos", () => {
+    expect(system).toMatch(/de USTED/);
+    expect(system).toMatch(/nunca de vos/);
+    expect(system).toContain("«¿Desea…?»");
+    expect(system).toContain("«toque Llamar al mozo»");
+  });
+
+  it("prohíbe decir que ya avisó al mozo y sugiere tocar el botón", () => {
+    expect(system).toMatch(/Nunca digas que ya le avisaste, que lo llamaste ni que va en camino/);
+    expect(system).toContain("«Si desea, toque Llamar al mozo»");
+  });
+
+  it("explica cuándo y cómo proponer un pedido, con los ids de la carta", () => {
+    expect(system).toMatch(/"order"/);
+    expect(system).toMatch(/id EXACTO de la carta/);
+    expect(system).toMatch(/disponibles hoy/);
+    expect(system).toMatch(/sin stock, no lo agregues: preguntá o avisá/);
+    expect(system).toMatch(/Nunca digas que el pedido ya fue enviado/);
+    expect(system).toContain(`id ${FUGAZZETA.id}`);
+    expect(system).not.toMatch(/stock: \d|unidades: \d/);
+  });
+
+  it("el esquema de salida suma un pedido opcional con 1 a 10 líneas de cantidad 1 a 10", () => {
+    const schema = buildGeminiRequest({ products: [], history: [], message: "x" }).generationConfig.responseSchema;
+    expect(schema.required).toEqual(["answer", "needsWaiter"]);
+    expect(schema.properties.order.properties.items).toMatchObject({ type: "ARRAY", minItems: 1, maxItems: 10 });
+    expect(schema.properties.order.properties.items.items.properties.quantity).toEqual({ type: "INTEGER", minimum: 1, maximum: 10 });
+  });
+});
+
 describe("parseGeminiResponse", () => {
+  it("lee el pedido propuesto por el modelo", () => {
+    const text = JSON.stringify({
+      answer: "Le armé el pedido.",
+      needsWaiter: false,
+      order: { items: [{ productId: FUGAZZETA.id, quantity: 2 }] },
+    });
+    expect(parseGeminiResponse(geminiPayload(text))).toEqual({
+      answer: "Le armé el pedido.",
+      needsWaiter: false,
+      order: { items: [{ productId: FUGAZZETA.id, quantity: 2 }] },
+    });
+  });
+
+  it.each([
+    ["cantidad 0", { items: [{ productId: "x", quantity: 0 }] }],
+    ["cantidad 11", { items: [{ productId: "x", quantity: 11 }] }],
+    ["cantidad decimal", { items: [{ productId: "x", quantity: 1.5 }] }],
+    ["sin líneas", { items: [] }],
+    ["más de 10 líneas", { items: Array.from({ length: 11 }, () => ({ productId: "x", quantity: 1 })) }],
+    ["sin items", {}],
+  ])("un pedido inválido (%s) se descarta y queda la respuesta", (_case, order) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseGeminiResponse(geminiPayload(JSON.stringify({ answer: "Hola.", needsWaiter: false, order })))).toEqual({
+      answer: "Hola.",
+      needsWaiter: false,
+    });
+  });
+
   it("devuelve la respuesta del modelo si el JSON es válido, sin registrar nada", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseGeminiResponse(geminiPayload('{"answer":"La Fugazzeta no es sin TACC.","needsWaiter":true}'))).toEqual({
@@ -181,6 +243,95 @@ describe("askGemini", () => {
     const fetchImpl = vi.fn(async () => Response.json(geminiPayload("", "MAX_TOKENS")));
     expect((await askGemini({ apiKey: "clave-secreta-de-prueba", model: "m", body: {}, fetchImpl })).needsWaiter).toBe(true);
     expect(log).toHaveBeenCalledExactlyOnceWith("gemini", "empty");
+  });
+});
+
+describe("validateOrderProposal / resolveOrderProposal", () => {
+  const products = [FUGAZZETA, CALABRESA, AGUA];
+
+  it("descarta ids inventados y agotados, suma repetidos y toma nombre y precio de la carta", () => {
+    expect(
+      validateOrderProposal(
+        [
+          { productId: FUGAZZETA.id, quantity: 2 },
+          { productId: "99999999-9999-4999-8999-999999999999", quantity: 1 },
+          { productId: CALABRESA.id, quantity: 1 },
+          { productId: AGUA.id, quantity: 1 },
+          { productId: FUGAZZETA.id, quantity: 1 },
+        ],
+        products,
+      ),
+    ).toEqual({
+      order: {
+        items: [
+          { productId: FUGAZZETA.id, name: "Fugazzeta", quantity: 3, unitPriceCents: 1550000 },
+          { productId: AGUA.id, name: "Agua sin gas", quantity: 1, unitPriceCents: 250000 },
+        ],
+      },
+      dropped: true,
+    });
+  });
+
+  it("la suma de repetidos no pasa de 10 por línea", () => {
+    const { order } = validateOrderProposal(
+      [
+        { productId: AGUA.id, quantity: 8 },
+        { productId: AGUA.id, quantity: 8 },
+      ],
+      products,
+    );
+    expect(order?.items).toEqual([{ productId: AGUA.id, name: "Agua sin gas", quantity: 10, unitPriceCents: 250000 }]);
+  });
+
+  it("si no queda nada válido no manda order y lo explica", () => {
+    const reply = resolveOrderProposal(
+      { answer: "Le armé 2 Calabresas.", needsWaiter: false, order: { items: [{ productId: CALABRESA.id, quantity: 2 }] } },
+      { products, session: null },
+    );
+    expect(reply).toEqual({ answer: CHAT_MESSAGES.orderNothingAvailable, needsWaiter: false });
+  });
+
+  it("si descartó algo, lo aclara en la respuesta", () => {
+    const reply = resolveOrderProposal(
+      {
+        answer: "Le armé el pedido.",
+        needsWaiter: false,
+        order: { items: [{ productId: FUGAZZETA.id, quantity: 1 }, { productId: CALABRESA.id, quantity: 1 }] },
+      },
+      { products, session: null },
+    );
+    expect(reply.answer).toBe(`Le armé el pedido. ${CHAT_MESSAGES.orderPartial}`);
+    expect(reply.order?.items).toHaveLength(1);
+    expect(chatReplySchema.parse(reply)).toEqual(reply);
+  });
+
+  it("con la cuenta pedida no manda order y lo explica", () => {
+    const session = { status: "bill_requested" as const, totalCents: 1, waiterCalled: false, orders: [] };
+    const reply = resolveOrderProposal(
+      { answer: "Le armé el pedido.", needsWaiter: false, order: { items: [{ productId: FUGAZZETA.id, quantity: 1 }] } },
+      { products, session },
+    );
+    expect(reply).toEqual({ answer: CHAT_MESSAGES.billRequested, needsWaiter: true });
+  });
+
+  it("sin propuesta devuelve la respuesta tal cual", () => {
+    expect(resolveOrderProposal({ answer: "Hola.", needsWaiter: false }, { products, session: null })).toEqual({
+      answer: "Hola.",
+      needsWaiter: false,
+    });
+  });
+});
+
+describe("chatOrderErrorMessage", () => {
+  it.each([
+    ["out_of_stock", "Muzzarella", "Nos quedamos sin Muzzarella. Si desea, pídame otra cosa."],
+    ["unavailable", "Muzzarella", "Muzzarella ya no está disponible."],
+    ["bill_requested", null, CHAT_MESSAGES.billRequested],
+    ["invalid_items", null, CHAT_MESSAGES.orderInvalid],
+    ["invalid_table", null, CHAT_MESSAGES.invalidTable],
+    [undefined, null, CHAT_MESSAGES.orderFailed],
+  ])("traduce %s a un mensaje de usted", (code, name, expected) => {
+    expect(chatOrderErrorMessage(code, name)).toBe(expected);
   });
 });
 

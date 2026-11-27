@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getGeminiEnv } from "@/lib/chat/env";
 import { askGemini } from "@/lib/chat/gemini";
+import { resolveOrderProposal } from "@/lib/chat/order";
 import { buildGeminiRequest } from "@/lib/chat/prompt";
 import { chatRateLimiter } from "@/lib/chat/rate-limit";
 import { CHAT_MESSAGES, chatRequestSchema, type ChatReply } from "@/lib/chat/schema";
@@ -114,5 +115,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/mesa/[token
     model: GEMINI_MODEL,
     body: buildGeminiRequest({ products: state.products, history: parsed.data.history, message: parsed.data.message }),
   });
-  return reply(answer);
+  // La propuesta de pedido se valida contra la carta real; nunca se envía desde acá.
+  return reply(resolveOrderProposal(answer, state));
 }

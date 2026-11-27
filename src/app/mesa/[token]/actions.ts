@@ -15,6 +15,10 @@ export type TableActionResult = {
   state: TableState | null;
   /** El QR ya no es válido (token inexistente o mesa desactivada). */
   invalidTable?: boolean;
+  /** Código de error de un pedido (p. ej. `out_of_stock`), para que el chat lo explique con su propio tono. */
+  error?: string;
+  /** Producto involucrado en el error, si lo hay. */
+  productName?: string | null;
 };
 
 const orderInputSchema = z.object({
@@ -53,8 +57,8 @@ export async function placeOrder(input: {
   const parsed = orderInputSchema.safeParse(input);
   if (!parsed.success) {
     const token = tableTokenSchema.safeParse(input?.token).success ? input.token : null;
-    if (!token) return { ok: false, message: INVALID_QR, state: null, invalidTable: true };
-    return { ok: false, message: orderErrorMessage("invalid_items"), state: await freshState(token) };
+    if (!token) return { ok: false, message: INVALID_QR, state: null, invalidTable: true, error: "invalid_table" };
+    return { ok: false, message: orderErrorMessage("invalid_items"), state: await freshState(token), error: "invalid_items" };
   }
 
   const { token, items, notes } = parsed.data;
@@ -77,6 +81,8 @@ export async function placeOrder(input: {
       message: orderErrorMessage(result.data?.error, result.data?.productName),
       state: await freshState(token),
       invalidTable: result.data?.error === "invalid_table",
+      error: result.data?.error,
+      productName: result.data?.productName,
     };
   }
 
