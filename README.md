@@ -7,7 +7,7 @@ cliente nunca ve salvo cuando un producto se agota.
 
 | | |
 | --- | --- |
-| **App en producción** | _(se completa al desplegar)_ |
+| **App en producción** | https://fuoco-pizzeria-ivory.vercel.app |
 | **Probar como cliente** | Botón «Probar como cliente · Mesa 1» en la portada |
 | **Panel (administrador)** | `admin@fuoco.demo` · contraseña en la entrega |
 | **Panel (mozo)** | `mozo@fuoco.demo` · contraseña en la entrega |
