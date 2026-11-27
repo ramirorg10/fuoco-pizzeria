@@ -25,6 +25,7 @@ function dbError(scope: string, error: { code?: string; message: string }): Acti
     "La mesa ya está cerrada": "La mesa ya se cobró.",
     "Producto sin control de stock": "Este producto no lleva control de stock. Editalo para asignarle una cantidad.",
     "La mesa tiene la cuenta abierta": "La mesa tiene la cuenta abierta: cobrala antes de deshabilitarla.",
+    "Mesa no encontrada": "La mesa ya no existe.",
   };
   const match = Object.keys(known).find((key) => error.message.includes(key));
   if (match) return { ok: false, message: known[match] };
@@ -204,4 +205,19 @@ export async function updateTableSeats(tableId: string, _prev: FormState, formDa
   revalidatePath("/panel");
   const seats = parsed.data.seats;
   return { status: "success", message: `Mesa ${data[0].number}: ${seats} ${seats === 1 ? "lugar" : "lugares"}.` };
+}
+
+export async function deleteTable(tableId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!uuidSchema.safeParse(tableId).success) return { ok: false, message: "Mesa no válida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_table", { p_table_id: tableId });
+  if (error) {
+    if (error.message.includes("La mesa tiene la cuenta abierta")) {
+      console.error("deleteTable", error.code, error.message);
+      return { ok: false, message: "La mesa tiene la cuenta abierta: cobrala antes de eliminarla." };
+    }
+    return dbError("deleteTable", error);
+  }
+  return done("Mesa eliminada.", "/panel/mesas");
 }

@@ -9,6 +9,7 @@ import { useLiveUpdates } from "@/lib/realtime/use-live-updates";
 import { cartCount, cartLines, cartReducer, cartToPayload, cartTotal } from "@/lib/table/cart";
 import { LogoMark } from "@/components/brand/logo";
 import { AlertIcon, BellIcon, CheckIcon, CloseIcon, DrinkIcon, PizzaIcon, ReceiptIcon } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { CartPanel } from "./cart-panel";
 import { InvalidTable } from "./invalid-table";
 import { ProductCard } from "./product-card";
@@ -129,11 +130,14 @@ export function TableApp({ token, initialState, actions }: Props) {
                 <h1 className="display text-2xl font-semibold">Mesa {state.table.number}</h1>
               </div>
             </div>
-            <TableStatusChip
-              waiterCalled={Boolean(state.session?.waiterCalled)}
-              billRequested={billRequested}
-              open={Boolean(state.session)}
-            />
+            <div className="flex shrink-0 items-center gap-2">
+              <TableStatusChip
+                waiterCalled={Boolean(state.session?.waiterCalled)}
+                billRequested={billRequested}
+                open={Boolean(state.session)}
+              />
+              <ThemeToggle className="h-9 w-9" />
+            </div>
           </div>
 
           <nav aria-label="Secciones" className="mt-3">

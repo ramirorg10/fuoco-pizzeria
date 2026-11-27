@@ -16,6 +16,24 @@ type TableState = {
 
 let db: Db;
 
+/** Lo que puede ejecutar cualquier JWT autenticado (cada función vuelve a comprobar el rol dentro). */
+const AUTHENTICATED_FUNCTIONS = [
+  "adjust_stock",
+  "attend_call",
+  "call_waiter",
+  "close_session",
+  "delete_table",
+  "get_table_state",
+  "is_admin",
+  "is_staff",
+  "place_order",
+  "request_bill",
+  "rotate_table_token",
+  "set_order_status",
+  "staff_role",
+  "table_tokens",
+]; // 14
+
 beforeEach(async () => {
   db = await createDatabase();
 });
@@ -93,6 +111,14 @@ describe("cliente anónimo: carta", () => {
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
       order by 1`);
     expect(rows.map((r) => r.proname)).toEqual(["call_waiter", "get_table_state", "place_order", "request_bill"]);
+  });
+
+  it("las funciones ejecutables por un usuario autenticado son exactamente las previstas", async () => {
+    const { rows } = await db.query<{ proname: string }>(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
+      order by 1`);
+    expect(rows.map((r) => r.proname)).toEqual(AUTHENTICATED_FUNCTIONS);
   });
 
   it("no puede ejecutar funciones del personal", async () => {
@@ -372,6 +398,47 @@ describe("administración", () => {
       ).rejects.toThrow(/check constraint/);
     }
     expect(await seats()).toBe(6);
+  });
+
+  it("admin elimina una mesa libre y con ella su historial cobrado", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    expect((await order([{ productId: muzza, quantity: 1 }])).ok).toBe(true);
+    const table = await one<{ id: string }>(db, "select id from public.dining_tables where number = 1");
+    const session = await one<{ id: string }>(db, "select id from public.table_sessions where table_id = $1", [table.id]);
+    await db.exec(`update public.orders set status = 'delivered' where table_id = '${table.id}'`);
+    await rpc(MOZO_ID, "public.close_session($1)", [session.id]);
+
+    await rpc(ADMIN_ID, "public.delete_table($1)", [table.id]);
+
+    const count = async (sql: string) => Number((await one<{ n: number }>(db, sql, [table.id])).n);
+    expect(await count("select count(*) as n from public.dining_tables where id = $1")).toBe(0);
+    expect(await count("select count(*) as n from public.table_sessions where table_id = $1")).toBe(0);
+    expect(await count("select count(*) as n from public.orders where table_id = $1")).toBe(0);
+    expect(await count("select count(*) as n from public.waiter_calls where table_id = $1")).toBe(0);
+    expect(await state()).toBeNull();
+    // El stock vendido no vuelve: borrar el historial no es cancelar pedidos.
+    expect(await stock("Muzzarella")).toBe(29);
+  });
+
+  it("solo admin elimina mesas, y nunca con la cuenta abierta ni por delete directo", async () => {
+    const table = await one<{ id: string }>(db, "select id from public.dining_tables where number = 2");
+    await expect(rpc(MOZO_ID, "public.delete_table($1)", [table.id])).rejects.toThrow(/No autorizado/);
+    await expect(rpc(OUTSIDER_ID, "public.delete_table($1)", [table.id])).rejects.toThrow(/No autorizado/);
+    await expect(rpc("anon", "public.delete_table($1)", [table.id])).rejects.toThrow(/permission denied/);
+    await expect(
+      as(db, ADMIN_ID, () => db.query("delete from public.dining_tables where id = $1", [table.id])),
+    ).rejects.toThrow(/permission denied/);
+    expect((await one<{ n: number }>(db, "select count(*) as n from public.dining_tables where id = $1", [table.id])).n).toBe(1);
+
+    const muzza = await productId(db, "Muzzarella");
+    await order([{ productId: muzza, quantity: 1 }]);
+    const busy = await one<{ id: string }>(db, "select id from public.dining_tables where number = 1");
+    await expect(rpc(ADMIN_ID, "public.delete_table($1)", [busy.id])).rejects.toThrow(/cuenta abierta/);
+    expect((await state())?.table.number).toBe(1);
+
+    await expect(rpc(ADMIN_ID, "public.delete_table($1)", ["00000000-0000-4000-8000-000000000001"])).rejects.toThrow(
+      /Mesa no encontrada/,
+    );
   });
 
   it("nadie cambia el token de una mesa por update directo", async () => {

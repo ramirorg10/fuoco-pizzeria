@@ -5,7 +5,43 @@
  * Base crema/hueso en claro y carbón cálido en oscuro; acento rojo tomate → naranja brasa;
  * verde albahaca para los estados OK. Todos los pares texto/fondo cumplen AA (≥ 4.5:1).
  */
+/* Tema oscuro: el de por defecto (la app arranca en oscuro sin importar el sistema). */
 :root {
+  --background: #15110e;
+  --surface: #201a16;
+  --surface-2: #2a221d;
+  --foreground: #f6efe6;
+  --muted: #b6a796;
+  --border: #372d26;
+  --border-strong: #4a3d34;
+
+  --accent: #ff7a52;
+  --accent-hover: #ff9774;
+  --accent-contrast: #1c0f09;
+  --accent-soft: #3a1b12;
+  --accent-ink: #ffab8f;
+  --ember: #ffa04a;
+  --brand-from: #b42e18;
+  --brand-to: #c74a12;
+  --brand-text-to: #ffa04a;
+
+  --basil: #74d39b;
+  --basil-soft: #15301f;
+  --amber: #f6b955;
+  --amber-soft: #3a2a10;
+  --sky: #82c4f2;
+  --sky-soft: #132a3c;
+  --danger: #fb7d93;
+  --danger-soft: #3d1520;
+  --success: var(--basil);
+
+  --shadow-color: 20 40% 2%;
+  --grain: rgb(255 122 82 / 0.07);
+  color-scheme: dark;
+}
+
+/* Tema claro: lo elige la persona con el botón del header (se guarda en localStorage). */
+:root[data-theme="light"] {
   --background: #faf6ef;
   --surface: #ffffff;
   --surface-2: #f3ece1;
@@ -38,39 +74,58 @@
 
   --shadow-color: 32 20% 30%;
   --grain: rgb(194 52 27 / 0.06);
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #15110e;
-    --surface: #201a16;
-    --surface-2: #2a221d;
-    --foreground: #f6efe6;
-    --muted: #b6a796;
-    --border: #372d26;
-    --border-strong: #4a3d34;
+/* Los QR siempre se imprimen en claro (papel blanco, texto negro), aunque el tema sea oscuro. */
+@media print {
+  :root,
+  :root[data-theme="light"] {
+    --background: #faf6ef;
+    --surface: #ffffff;
+    --surface-2: #f3ece1;
+    --foreground: #1f1916;
+    --muted: #675a50;
+    --border: #e8dfd2;
+    --border-strong: #d6cabb;
 
-    --accent: #ff7a52;
-    --accent-hover: #ff9774;
-    --accent-contrast: #1c0f09;
-    --accent-soft: #3a1b12;
-    --accent-ink: #ffab8f;
-    --ember: #ffa04a;
+    --accent: #c2341b;
+    --accent-hover: #a02812;
+    --accent-contrast: #ffffff;
+    --accent-soft: #fde9e1;
+    --accent-ink: #9a2a12;
+    --ember: #ec6a1c;
+    /* Degradé de superficies con texto blanco encima (≥ 4.5:1 en todo el recorrido). */
     --brand-from: #b42e18;
     --brand-to: #c74a12;
-    --brand-text-to: #ffa04a;
+    /* Final del degradé de títulos grandes sobre el fondo crema (≥ 3:1). */
+    --brand-text-to: #cf4c14;
 
-    --basil: #74d39b;
-    --basil-soft: #15301f;
-    --amber: #f6b955;
-    --amber-soft: #3a2a10;
-    --sky: #82c4f2;
-    --sky-soft: #132a3c;
-    --danger: #fb7d93;
-    --danger-soft: #3d1520;
+    --basil: #2c7a4b;
+    --basil-soft: #e2f2e7;
+    --amber: #9a5a05;
+    --amber-soft: #fdf0d3;
+    --sky: #1c679b;
+    --sky-soft: #e2eff9;
+    --danger: #b91c3c;
+    --danger-soft: #fde6ea;
+    --success: var(--basil);
 
-    --shadow-color: 20 40% 2%;
-    --grain: rgb(255 122 82 / 0.07);
+    --shadow-color: 32 20% 30%;
+    --grain: rgb(194 52 27 / 0.06);
+    color-scheme: light;
+  }
+}
+
+/*
+ * `dark:` sigue al tema elegido (atributo en <html>), no a la preferencia del sistema,
+ * y no se aplica al imprimir (el papel siempre va en claro).
+ */
+@custom-variant dark {
+  @media not print {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
   }
 }
 
@@ -149,7 +204,6 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
-  color-scheme: light dark;
 }
 
 body {
@@ -182,6 +236,23 @@ h3 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Impresión: Chrome pierde a veces la referencia `url(#degradé)` de un SVG que cae al inicio
+ * de una página nueva y el isotipo sale en blanco. Al imprimir, ningún isotipo usa degradés:
+ * relleno sólido con el rojo de la marca (o el color del texto si ya es de un solo tono).
+ */
+@media print {
+  [data-logo-mark][data-tone="brand"] {
+    color: #c2341b;
+  }
+  [data-logo-mark] :is(path, circle) {
+    fill: currentColor !important;
+  }
+  [data-logo-mark] linearGradient {
+    display: none;
   }
 }
 
@@ -248,6 +319,10 @@ h3 {
 
 @utility btn-danger {
   @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-danger px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition duration-150 select-none hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98] dark:text-[#1c0f09];
+}
+
+@utility btn-danger-ghost {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold whitespace-nowrap text-danger transition duration-150 select-none hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-55 motion-safe:active:scale-[0.98];
 }
 
 @utility btn-sm {

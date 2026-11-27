@@ -143,6 +143,7 @@ export type Database = {
       adjust_stock: { Args: { p_product_id: string; p_delta: number }; Returns: number };
       rotate_table_token: { Args: { p_table_id: string }; Returns: string };
       table_tokens: { Args: Record<PropertyKey, never>; Returns: { id: string; token: string }[] };
+      delete_table: { Args: { p_table_id: string }; Returns: undefined };
     };
     Enums: Enums;
     CompositeTypes: { [_ in never]: never };

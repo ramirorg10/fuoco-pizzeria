@@ -38,13 +38,14 @@ cliente nunca ve salvo cuando un producto se agota.
 - **Carta y stock** (`/panel/carta`): ajustes rápidos −1/+1/+10 (atómicos), alertas de stock bajo,
   alta y edición de productos y ocultar productos. Un stock vacío significa «sin control», por ejemplo para bebidas.
 - **Mesas y QR** (`/panel/mesas`): crear mesas, editar sus lugares (stepper −/+ en cada tarjeta),
-  QR listos para imprimir con el logo, **regenerar QR** (invalida el anterior al instante) y deshabilitar mesas.
+  QR listos para imprimir con el logo, **regenerar QR** (invalida el anterior al instante), deshabilitar
+  mesas y **eliminarlas** (con confirmación; se borra su QR y su historial, y no se puede con la cuenta abierta).
 
 ## Stack
 
 - **Next.js 16** (App Router, Server Components, Server Actions, `proxy.ts`), **React 19** y **TypeScript** estricto.
 - **Supabase**: Postgres, Auth y Realtime en el plan gratuito.
-- **Tailwind CSS 4**, con tema claro y oscuro automático. Tokens de diseño en `src/app/globals.css`
+- **Tailwind CSS 4**, con **modo oscuro por defecto** y botón para pasar a claro (se recuerda en `localStorage`; los QR siempre se imprimen en claro). Tokens de diseño en `src/app/globals.css`
   (`@theme` + `@utility`); logo propio en SVG (`src/components/brand/logo.tsx`) e íconos de la app
   generados con las convenciones de Next (`icon.svg`, `apple-icon.tsx`, `opengraph-image.tsx`, `manifest.ts`).
 - **Zod** para validar cualquier entrada externa.
@@ -83,6 +84,7 @@ cliente nunca ve salvo cuando un producto se agota.
 | Pedir desde fuera del local | El QR lleva un token aleatorio de 128 bits, no el número de mesa. Se puede **regenerar** o deshabilitar la mesa. |
 | Que un cliente toque datos | Sin grants para `anon`: solo puede ejecutar 4 funciones y todas reciben el token. |
 | Que un mozo vea los tokens de los QR | Sin `select` sobre la columna `token`. Solo admin la obtiene con `table_tokens()`. |
+| Borrar mesas | Sin `delete` directo sobre ninguna tabla. Solo `delete_table()`, que exige `is_admin()` y rechaza mesas con la cuenta abierta. Un test fija la lista exacta de funciones que puede ejecutar un usuario autenticado. |
 | Que un mozo cambie precios o stock | RLS y funciones con `is_admin()`. Grants **por columna**: nadie escribe `token`, totales ni estados de pedidos directamente; solo a través de funciones. |
 | Usuarios registrados que no son personal | No hay registro público. Un usuario sin alta en `staff` no ve nada (RLS) y el panel lo manda a `/sin-acceso`. |
 | Funciones `security definer` | Todas con `set search_path = ''` y `execute` revocado por defecto: solo se conceden las necesarias. |
@@ -112,7 +114,7 @@ npm run check     # lint + typecheck + test + build (lo mismo que la CI)
 
 - **Base de datos** (`tests/db`): aplica la migración real sobre **PGlite** (Postgres en
   WebAssembly) con `auth.uid()`, roles y `realtime.send()` simulados. Prueba RLS, permisos, stock
-  atómico (todo o nada), transiciones de pedidos, cobro, regeneración de QR y que Realtime caído
+  atómico (todo o nada), transiciones de pedidos, cobro, regeneración de QR, borrado de mesas y que Realtime caído
   no rompa nada.
 - **Lógica** (`src/lib/__tests__`): carrito, precios, mensajes, vista del salón, validaciones y redirecciones seguras.
 - **Componentes** (`src/components/__tests__`): flujo completo del cliente, botones de acción y login,

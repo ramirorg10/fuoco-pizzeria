@@ -3,6 +3,7 @@ import { Geist, Fraunces } from "next/font/google";
 
 import { getMetadataBase } from "@/lib/metadata-base";
 import { SITE } from "@/lib/site";
+import { DEFAULT_THEME, THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -18,16 +19,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf6ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#15110e" },
-  ],
+  // Arranca en oscuro; el script de tema y el botón la cambian si la persona elige claro.
+  themeColor: THEME_COLORS.dark,
+  colorScheme: "dark",
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${fraunces.variable} h-full antialiased`}>
+    // suppressHydrationWarning: el script de abajo puede cambiar data-theme antes de hidratar.
+    <html
+      lang="es"
+      data-theme={DEFAULT_THEME}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${fraunces.variable} h-full antialiased`}
+    >
+      <head>
+        {/* Aplica el tema guardado antes de pintar, sin parpadeo. No hay CSP con nonce en este proyecto. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <a
           href="#contenido"

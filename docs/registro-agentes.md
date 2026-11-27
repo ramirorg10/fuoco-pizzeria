@@ -91,3 +91,21 @@ Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (196) · bu
 - Sugerencias de la vuelta 1 aplicadas.
 
 **Tarea 2 terminada.**
+
+---
+
+## Tarea 3 · Logo al imprimir, eliminar mesa y modo oscuro por defecto
+
+Pedido de la persona tras imprimir los QR: la primera tarjeta de cada hoja salía sin isotipo; poder
+eliminar una mesa (no solo deshabilitarla); y que la app arranque en modo oscuro.
+
+### Vuelta 1 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (218) · build ✅ sin avisos · D-01…D-20 ✅ o N/A
+
+- Isotipo con relleno sólido en impresión (Chrome pierde los degradés SVG al paginar).
+- `delete_table(uuid)` solo para admin, rechaza cuentas abiertas; sin `DELETE` directo.
+- Tema oscuro por defecto con botón para pasar a claro; la impresión sale siempre en claro.
+
+La migración `20261127020000_delete_table.sql` la aplicó el Orquestador en Supabase antes del deploy.
+
+**Tarea 3 terminada.**

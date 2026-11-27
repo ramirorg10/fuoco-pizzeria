@@ -34,6 +34,8 @@ export function LogoMark({ className = "h-8 w-8", tone = "brand", decorative = f
     <svg
       viewBox="0 0 32 32"
       className={className}
+      data-logo-mark=""
+      data-tone={tone}
       {...(decorative ? { "aria-hidden": true, focusable: false } : { role: "img", "aria-label": title })}
     >
       {!decorative && <title>{title}</title>}
