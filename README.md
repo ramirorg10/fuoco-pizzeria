@@ -165,7 +165,7 @@ npm run dev                  # http://localhost:3000
    producción para los QR impresos y las URLs absolutas de la imagen Open Graph). Si no la definís,
    la metadata usa `VERCEL_PROJECT_PRODUCTION_URL`, que Vercel define solo en cada build.
    Para el chat: `GEMINI_API_KEY` (clave de [Google AI Studio](https://aistudio.google.com/apikey),
-   **sin** `NEXT_PUBLIC_`) y, opcional, `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). Sin clave,
+   **sin** `NEXT_PUBLIC_`) y, opcional, `GEMINI_MODEL` (por defecto `gemini-3.5-flash`). Sin clave,
    el chat avisa que el asistente no está disponible y ofrece llamar al mozo.
 3. **Settings › Deployment Protection › Vercel Authentication: desactivado**, para que la URL de
    producción sea pública.

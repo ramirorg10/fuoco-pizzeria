@@ -84,16 +84,21 @@ describe("buildSystemInstruction y buildGeminiRequest", () => {
     expect(body.contents.at(-1)?.parts[0].text).toBe("¿La fugazzeta es apta celíaco?");
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.generationConfig.responseSchema.required).toEqual(["answer", "needsWaiter"]);
+    // Modelos 3.x: nivel de pensamiento (no thinkingBudget) y margen de salida para pensar.
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+    expect(body.generationConfig.maxOutputTokens).toBe(1024);
     expect(body.systemInstruction.parts[0].text).toContain("CARTA:");
   });
 });
 
 describe("parseGeminiResponse", () => {
-  it("devuelve la respuesta del modelo si el JSON es válido", () => {
+  it("devuelve la respuesta del modelo si el JSON es válido, sin registrar nada", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseGeminiResponse(geminiPayload('{"answer":"La Fugazzeta no es sin TACC.","needsWaiter":true}'))).toEqual({
       answer: "La Fugazzeta no es sin TACC.",
       needsWaiter: true,
     });
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("une el texto aunque venga partido en varias partes", () => {
@@ -107,21 +112,38 @@ describe("parseGeminiResponse", () => {
     ["campos faltantes", geminiPayload('{"answer":"Hola"}')],
     ["respuesta vacía", geminiPayload('{"answer":"   ","needsWaiter":false}')],
     ["bloqueada por seguridad", geminiPayload('{"answer":"x","needsWaiter":false}', "SAFETY")],
+    ["sin texto", geminiPayload("   ")],
     ["sin candidatos", { candidates: [] }],
     ["con error", { error: { code: 400, message: "API key not valid" } }],
     ["null", null],
   ])("si llega %s, responde con el mensaje amable y needsWaiter", (_case, payload) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseGeminiResponse(payload)).toEqual({ answer: CHAT_MESSAGES.fallback, needsWaiter: true });
+  });
+
+  it.each([
+    ["bad_envelope", { candidates: [] }],
+    ["bad_envelope", null],
+    ["finish:SAFETY", geminiPayload('{"answer":"x","needsWaiter":false}', "SAFETY")],
+    ["finish:OTHER", geminiPayload('{"answer":"x","needsWaiter":false}', "raro: texto libre")],
+    ["empty", geminiPayload("   ")],
+    ["bad_json", geminiPayload('{"answer":"¿La fugazzeta es apta')],
+    ["bad_shape", geminiPayload('{"answer":"¿La fugazzeta es apta celíaco?"}')],
+  ])("registra el motivo %s sin texto del usuario ni del modelo", (reason, payload) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    parseGeminiResponse(payload);
+    expect(log).toHaveBeenCalledExactlyOnceWith("gemini", reason);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/fugazzeta|texto libre/i);
   });
 });
 
 describe("askGemini", () => {
   it("llama al modelo configurado con la clave en la cabecera, no en la URL", async () => {
     const fetchImpl = vi.fn(async () => Response.json(geminiPayload('{"answer":"Sí.","needsWaiter":false}')));
-    const reply = await askGemini({ apiKey: "clave-secreta-de-prueba", model: "gemini-2.5-flash", body: { a: 1 }, fetchImpl });
+    const reply = await askGemini({ apiKey: "clave-secreta-de-prueba", model: "gemini-3.5-flash", body: { a: 1 }, fetchImpl });
     expect(reply).toEqual({ answer: "Sí.", needsWaiter: false });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent");
     expect(url).not.toContain("clave-secreta");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("clave-secreta-de-prueba");
   });
@@ -134,7 +156,31 @@ describe("askGemini", () => {
       needsWaiter: true,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("clave-secreta");
+    expect(log).toHaveBeenCalledExactlyOnceWith("gemini", 500);
     log.mockRestore();
+  });
+
+  it("si Google manda error.status lo registra, pero nunca el mensaje", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchImpl = vi.fn(async () =>
+      Response.json(
+        { error: { code: 400, status: "INVALID_ARGUMENT", message: "Invalid value at thinking_config (clave-secreta-de-prueba)" } },
+        { status: 400 },
+      ),
+    );
+    expect(await askGemini({ apiKey: "clave-secreta-de-prueba", model: "m", body: {}, fetchImpl })).toEqual({
+      answer: CHAT_MESSAGES.fallback,
+      needsWaiter: true,
+    });
+    expect(log).toHaveBeenCalledExactlyOnceWith("gemini", 400, "INVALID_ARGUMENT");
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/clave-secreta|thinking_config/);
+  });
+
+  it("si la respuesta OK no se puede usar, registra el motivo", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchImpl = vi.fn(async () => Response.json(geminiPayload("", "MAX_TOKENS")));
+    expect((await askGemini({ apiKey: "clave-secreta-de-prueba", model: "m", body: {}, fetchImpl })).needsWaiter).toBe(true);
+    expect(log).toHaveBeenCalledExactlyOnceWith("gemini", "empty");
   });
 });
 

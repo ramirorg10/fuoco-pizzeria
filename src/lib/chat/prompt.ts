@@ -69,11 +69,12 @@ export function buildGeminiRequest(input: { products: readonly MenuProduct[]; hi
     ],
     generationConfig: {
       temperature: 0.2,
-      maxOutputTokens: 512,
+      // Margen para el pensamiento mínimo de los modelos 3.x, que también cuenta como salida.
+      maxOutputTokens: 1024,
       responseMimeType: "application/json",
       responseSchema: GEMINI_RESPONSE_SCHEMA,
-      // Respuestas cortas y rápidas: sin "pensamiento" extra.
-      thinkingConfig: { thinkingBudget: 0 },
+      // Respuestas cortas y rápidas: el nivel de pensamiento más bajo que aceptan los 3.x.
+      thinkingConfig: { thinkingLevel: "minimal" },
     },
   };
 }

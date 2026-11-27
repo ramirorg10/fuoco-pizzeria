@@ -70,7 +70,7 @@ describe("POST /api/mesa/[token]/chat", () => {
 
     expect(getTableState).toHaveBeenCalledWith(token);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain("/models/gemini-2.5-flash:generateContent");
+    expect(url).toContain("/models/gemini-3.5-flash:generateContent");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe(KEY);
     const sent = String(init.body);
     expect(sent).toContain("Vegetariano");

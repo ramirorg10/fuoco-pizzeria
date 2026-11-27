@@ -157,3 +157,17 @@ La clave `GEMINI_API_KEY` la carga la persona en Vercel; sin ella el chat respon
 y ofrece llamar al mozo.
 
 **Tarea 5 terminada.**
+
+---
+
+## Tarea 6 · Modelo de Gemini vigente
+
+En producción, con la clave cargada, Gemini respondía 404: `gemini-2.5-flash` ya no se ofrece a
+claves nuevas. Se cambia el modelo por defecto a `gemini-3.5-flash`, la petición usa
+`thinkingLevel: "minimal"` y `maxOutputTokens: 1024`, y los fallos dejan un motivo corto en el log
+(sin texto del usuario, del modelo ni la clave; D-09).
+
+### Vuelta 1 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (307) · build ✅ sin avisos
+
+**Tarea 6 terminada** (pendiente confirmar la primera respuesta real en producción).

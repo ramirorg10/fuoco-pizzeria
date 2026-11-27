@@ -12,13 +12,13 @@ describe("getGeminiEnv", () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubEnv("GEMINI_MODEL", "");
     expect(getGeminiEnv()).toEqual({ GEMINI_API_KEY: undefined, GEMINI_MODEL: DEFAULT_GEMINI_MODEL });
-    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-2.5-flash");
+    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.5-flash");
   });
 
   it("lee la clave y un modelo válido", () => {
     vi.stubEnv("GEMINI_API_KEY", "clave-de-prueba-123");
-    vi.stubEnv("GEMINI_MODEL", "gemini-2.5-pro");
-    expect(getGeminiEnv()).toEqual({ GEMINI_API_KEY: "clave-de-prueba-123", GEMINI_MODEL: "gemini-2.5-pro" });
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.8-flash");
+    expect(getGeminiEnv()).toEqual({ GEMINI_API_KEY: "clave-de-prueba-123", GEMINI_MODEL: "gemini-3.8-flash" });
   });
 
   it.each(["../../otra-ruta", "gemini 2.5", "modelo?key=x", "A".repeat(80)])(

@@ -25,28 +25,58 @@ const modelAnswerSchema = z.object({
   needsWaiter: z.boolean(),
 });
 
-/**
- * Convierte la respuesta cruda de Gemini en una respuesta para el cliente. Ante cualquier cosa
- * inesperada (bloqueo, JSON roto, campos faltantes) devuelve el mensaje amable con el mozo.
- */
-export function parseGeminiResponse(payload: unknown): ChatReply {
+/** Motivo por el que una respuesta de Gemini cae al mensaje de respaldo (va a los logs). */
+export type GeminiFailure = "bad_envelope" | `finish:${string}` | "empty" | "bad_json" | "bad_shape";
+
+/** Solo identificadores de la API (p. ej. SAFETY, INVALID_ARGUMENT): nunca texto libre. */
+function safeCode(value: unknown): string {
+  return typeof value === "string" && /^[A-Z][A-Z0-9_]{0,39}$/.test(value) ? value : "OTHER";
+}
+
+/** Interpreta la respuesta de Gemini; devuelve la respuesta o el motivo del fallo. */
+function interpret(payload: unknown): { ok: true; reply: ChatReply } | { ok: false; reason: GeminiFailure } {
   const envelope = geminiEnvelopeSchema.safeParse(payload);
-  if (!envelope.success) return FALLBACK;
+  if (!envelope.success) return { ok: false, reason: "bad_envelope" };
 
   const candidate = envelope.data.candidates[0];
-  if (candidate.finishReason && !["STOP", "MAX_TOKENS"].includes(candidate.finishReason)) return FALLBACK;
+  if (candidate.finishReason && !["STOP", "MAX_TOKENS"].includes(candidate.finishReason)) {
+    return { ok: false, reason: `finish:${safeCode(candidate.finishReason)}` };
+  }
   const text = (candidate.content?.parts ?? []).map((part) => part.text ?? "").join("").trim();
-  if (!text) return FALLBACK;
+  if (!text) return { ok: false, reason: "empty" };
 
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     // JSON inválido (p. ej. cortado por MAX_TOKENS): no se muestra texto a medias.
-    return FALLBACK;
+    return { ok: false, reason: "bad_json" };
   }
   const answer = modelAnswerSchema.safeParse(json);
-  return answer.success ? answer.data : FALLBACK;
+  return answer.success ? { ok: true, reply: answer.data } : { ok: false, reason: "bad_shape" };
+}
+
+/**
+ * Convierte la respuesta cruda de Gemini en una respuesta para el cliente. Ante cualquier cosa
+ * inesperada (bloqueo, JSON roto, campos faltantes) devuelve el mensaje amable con el mozo y
+ * registra un motivo corto (sin texto del usuario ni del modelo).
+ */
+export function parseGeminiResponse(payload: unknown): ChatReply {
+  const result = interpret(payload);
+  if (result.ok) return result.reply;
+  console.error("gemini", result.reason);
+  return FALLBACK;
+}
+
+/** `error.status` de una respuesta de error de Google (p. ej. INVALID_ARGUMENT), sin el mensaje. */
+async function errorStatus(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    const status = (body as { error?: { status?: unknown } } | null)?.error?.status;
+    return status === undefined ? null : safeCode(status);
+  } catch {
+    return null;
+  }
 }
 
 type AskOptions = {
@@ -70,7 +100,9 @@ export async function askGemini({ apiKey, model, body, timeoutMs = GEMINI_TIMEOU
       cache: "no-store",
     });
     if (!response.ok) {
-      console.error("gemini", response.status);
+      const status = await errorStatus(response);
+      if (status) console.error("gemini", response.status, status);
+      else console.error("gemini", response.status);
       return FALLBACK;
     }
     return parseGeminiResponse(await response.json());
