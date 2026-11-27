@@ -27,6 +27,20 @@ describe("cartReducer", () => {
     expect(cart).toEqual({});
   });
 
+  it("«add» con cantidad suma sobre lo que ya hay, encadenado sin pisarse", () => {
+    let cart: Cart = { a: 1 };
+    cart = cartReducer(cart, { type: "add", productId: "a", quantity: 2 });
+    cart = cartReducer(cart, { type: "add", productId: "a", quantity: 3 });
+    cart = cartReducer(cart, { type: "add", productId: "b", quantity: 1 });
+    expect(cart).toEqual({ a: 6, b: 1 });
+    expect(cartReducer({ a: 18 }, { type: "add", productId: "a", quantity: 5 }).a).toBe(MAX_QUANTITY_PER_PRODUCT);
+  });
+
+  it.each([0, -2, Number.NaN, 0.4])("«add» ignora una cantidad no válida (%s)", (quantity) => {
+    const cart = { a: 1 };
+    expect(cartReducer(cart, { type: "add", productId: "a", quantity })).toBe(cart);
+  });
+
   it("no pasa del máximo por producto", () => {
     let cart: Cart = { a: MAX_QUANTITY_PER_PRODUCT };
     cart = cartReducer(cart, { type: "add", productId: "a" });

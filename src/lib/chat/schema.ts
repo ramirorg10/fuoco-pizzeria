@@ -11,9 +11,9 @@ export const chatTurnSchema = z.object({
 
 export const chatRequestSchema = z.object({
   message: z
-    .string({ message: "Escribí tu pregunta" })
+    .string({ message: "Escriba su pregunta" })
     .trim()
-    .min(1, { message: "Escribí tu pregunta" })
+    .min(1, { message: "Escriba su pregunta" })
     .max(MAX_CHAT_MESSAGE, { message: `Máximo ${MAX_CHAT_MESSAGE} caracteres` }),
   history: z.array(chatTurnSchema).max(MAX_CHAT_HISTORY).default([]),
 });
@@ -65,6 +65,7 @@ export const CHAT_MESSAGES = {
     "Su mesa ya pidió la cuenta, así que no puedo sumar pedidos. Si necesita algo más, toque «Llamar al mozo».",
   orderNothingAvailable:
     "No encontré esos productos disponibles en la carta, así que no armé ningún pedido. ¿Desea elegir otra cosa?",
+  orderProposed: "Le preparé este pedido. Revíselo y toque «Confirmar pedido» para enviarlo.",
   orderPartial: "Dejé afuera lo que no está disponible en la carta.",
   orderSent: "Listo, su pedido ya está en la cocina. Puede seguirlo en «Mi mesa».",
   orderAdded: "Lo agregué al carrito. Puede revisarlo y enviarlo desde la carta.",

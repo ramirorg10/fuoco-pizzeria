@@ -203,3 +203,23 @@ Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (371) · bu
   «Agregar al carrito» en dos tarjetas seguidas sin re-render.
 
 **Tarea 8 terminada.**
+
+---
+
+## Tarea 9 · La propuesta de pedido no debe sonar a pedido hecho
+
+En producción el bot dijo «Registré 2 pizzas…» junto a la tarjeta «Confirmar pedido». Se suman las
+dos sugerencias de Testing de la Tarea 8.
+
+### Vuelta 1 · Testing → **FALLA**
+- [D-15] El filtro por palabras (`SOUNDS_DONE`) dejaba pasar «Le pedí…», «ya está en la cocina»,
+  «Confirmé…», etc., y además reemplazaba frases correctas con «enviarlo».
+
+### Vuelta 2 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (391) · build ✅ sin avisos
+
+- Con un pedido válido el texto del modelo nunca llega al cliente: texto fijo de usted + resumen
+  armado con nombres y cantidades de la BD.
+- Mensajes de Zod del chat en usted; el carrito suma con `add` + cantidad (dos tarjetas no se pisan).
+
+**Tarea 9 terminada.**

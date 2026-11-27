@@ -192,7 +192,9 @@ npm run dev                  # http://localhost:3000
   (bebidas o pizzas nuevas) muestran una ilustración por categoría.
 - **El modelo solo propone pedidos**: devuelve ids y cantidades. El servidor los valida contra la carta
   real (descarta ids inventados o agotados, suma repetidos, tope de 10 por línea y 10 líneas) y pone
-  nombre y precio desde la base. Con la cuenta pedida no ofrece pedidos. El envío es siempre la
+  nombre y precio desde la base. Con un pedido válido, el texto del modelo no se muestra: va un
+  mensaje fijo con el resumen armado desde la base, para que nunca suene a pedido ya hecho.
+  Con la cuenta pedida no ofrece pedidos. El envío es siempre la
   Server Action `placeOrder`, tras el toque del cliente: el chat no tiene otro camino de escritura.
 - **Trato de usted solo en el chat** (prompt y textos fijos del asistente); el resto de la app mantiene el voseo.
 - **Asistente con Gemini por REST** (`fetch`, sin SDK ni dependencias nuevas) y salida JSON

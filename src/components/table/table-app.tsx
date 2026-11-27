@@ -125,11 +125,12 @@ export function TableApp({ token, initialState, actions }: Props) {
       });
     });
 
-  /** Suma las líneas del chat al carrito existente (con los mismos topes del carrito). */
+  /**
+   * Suma las líneas del chat al carrito existente (con los mismos topes del carrito). Usa `add`
+   * con cantidad: el reducer suma sobre el estado más reciente, así dos tarjetas seguidas no se pisan.
+   */
   const addChatOrderToCart = (items: ChatOrderItems) => {
-    for (const item of items) {
-      dispatch({ type: "set", productId: item.productId, quantity: (cart[item.productId] ?? 0) + item.quantity });
-    }
+    for (const item of items) dispatch({ type: "add", productId: item.productId, quantity: item.quantity });
   };
 
   if (!state) {

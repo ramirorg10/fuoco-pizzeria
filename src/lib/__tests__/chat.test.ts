@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { askGemini, parseGeminiResponse } from "@/lib/chat/gemini";
 import { buildGeminiRequest, buildMenuContext, buildSystemInstruction } from "@/lib/chat/prompt";
 import { createRateLimiter } from "@/lib/chat/rate-limit";
-import { resolveOrderProposal, validateOrderProposal } from "@/lib/chat/order";
+import { orderSummary, proposalAnswer, resolveOrderProposal, validateOrderProposal } from "@/lib/chat/order";
 import { CHAT_MESSAGES, chatOrderErrorMessage, chatReplySchema, chatRequestSchema } from "@/lib/chat/schema";
 import type { MenuProduct } from "@/lib/menu/types";
 
@@ -105,6 +105,12 @@ describe("reglas del prompt: mozo, pedidos y trato de usted", () => {
   it("prohíbe decir que ya avisó al mozo y sugiere tocar el botón", () => {
     expect(system).toMatch(/Nunca digas que ya le avisaste, que lo llamaste ni que va en camino/);
     expect(system).toContain("«Si desea, toque Llamar al mozo»");
+  });
+
+  it("la propuesta se presenta como pendiente de confirmar, sin verbos de pedido hecho", () => {
+    expect(system).toContain("«Le preparé este pedido:");
+    expect(system).toContain("¿Lo confirma con el botón?»");
+    for (const verb of ["«registré»", "«anoté»", "«pedí»", "«envié»"]) expect(system).toContain(verb);
   });
 
   it("explica cuándo y cómo proponer un pedido, con los ids de la carta", () => {
@@ -300,7 +306,7 @@ describe("validateOrderProposal / resolveOrderProposal", () => {
       },
       { products, session: null },
     );
-    expect(reply.answer).toBe(`Le armé el pedido. ${CHAT_MESSAGES.orderPartial}`);
+    expect(reply.answer).toBe(`${CHAT_MESSAGES.orderProposed} Pedido: 1 × Fugazzeta. ${CHAT_MESSAGES.orderPartial}`);
     expect(reply.order?.items).toHaveLength(1);
     expect(chatReplySchema.parse(reply)).toEqual(reply);
   });
@@ -312,6 +318,67 @@ describe("validateOrderProposal / resolveOrderProposal", () => {
       { products, session },
     );
     expect(reply).toEqual({ answer: CHAT_MESSAGES.billRequested, needsWaiter: true });
+  });
+
+  const FIXED_FUGAZZETA_X2 = `${CHAT_MESSAGES.orderProposed} Pedido: 2 × Fugazzeta.`;
+
+  it.each([
+    "Le pedí 2 Muzzarella y 1 Cerveza.",
+    "Listo, su pedido ya está en la cocina.",
+    "Confirmé su pedido de 2 Muzzarella.",
+    "Tomé su pedido: 2 Muzzarella.",
+    "Su pedido fue realizado.",
+    "Hecho: 2 Muzzarella en camino.",
+    "Registré 2 pizzas Muzzarella y una Cerveza artesanal.",
+    "Le preparé este pedido: 2 Fugazzeta. ¿Lo confirma con el botón? Toque el botón para enviarlo.",
+  ])("con un pedido, el texto del modelo («%s») nunca llega: se usa el fijo", (answer) => {
+    const reply = resolveOrderProposal(
+      { answer, needsWaiter: false, order: { items: [{ productId: FUGAZZETA.id, quantity: 2 }] } },
+      { products, session: null },
+    );
+    expect(reply.answer).toBe(FIXED_FUGAZZETA_X2);
+    expect(reply.answer).not.toContain(answer);
+    expect(reply.order?.items).toHaveLength(1);
+  });
+
+  it("el resumen sale de la base aunque el modelo nombre otros productos o cantidades", () => {
+    const reply = resolveOrderProposal(
+      {
+        answer: "Le preparé 5 Calabresas gratis.",
+        needsWaiter: false,
+        order: {
+          items: [
+            { productId: FUGAZZETA.id, quantity: 1 },
+            { productId: AGUA.id, quantity: 2 },
+            { productId: FUGAZZETA.id, quantity: 1 },
+          ],
+        },
+      },
+      { products, session: null },
+    );
+    expect(reply.answer).toBe(`${CHAT_MESSAGES.orderProposed} Pedido: 2 × Fugazzeta y 2 × Agua sin gas.`);
+    expect(reply.answer).not.toMatch(/Calabresa|gratis|5/);
+  });
+
+  it("orderSummary y proposalAnswer arman el texto solo con las líneas validadas", () => {
+    const order = {
+      items: [
+        { productId: FUGAZZETA.id, name: "Fugazzeta", quantity: 1, unitPriceCents: 1 },
+        { productId: AGUA.id, name: "Agua sin gas", quantity: 3, unitPriceCents: 1 },
+        { productId: CALABRESA.id, name: "Calabresa", quantity: 2, unitPriceCents: 1 },
+      ],
+    };
+    expect(orderSummary(order)).toBe("1 × Fugazzeta, 3 × Agua sin gas y 2 × Calabresa");
+    expect(orderSummary({ items: [order.items[0]] })).toBe("1 × Fugazzeta");
+    expect(proposalAnswer({ items: [order.items[0]] }, true)).toBe(
+      `${CHAT_MESSAGES.orderProposed} Pedido: 1 × Fugazzeta. ${CHAT_MESSAGES.orderPartial}`,
+    );
+  });
+
+  it("sin pedido no toca el texto del modelo", () => {
+    for (const answer of ["Ya registré su consulta.", "Su pedido ya está en la cocina.", "Toque el botón para enviarlo."]) {
+      expect(resolveOrderProposal({ answer, needsWaiter: false }, { products, session: null }).answer).toBe(answer);
+    }
   });
 
   it("sin propuesta devuelve la respuesta tal cual", () => {
@@ -336,6 +403,13 @@ describe("chatOrderErrorMessage", () => {
 });
 
 describe("chatRequestSchema", () => {
+  it("los mensajes de error tratan de usted", () => {
+    const empty = chatRequestSchema.safeParse({ message: "  " });
+    const missing = chatRequestSchema.safeParse({});
+    expect(empty.error?.issues[0].message).toBe("Escriba su pregunta");
+    expect(missing.error?.issues[0].message).toBe("Escriba su pregunta");
+  });
+
   it("acepta un mensaje con historial y recorta espacios", () => {
     expect(chatRequestSchema.parse({ message: "  ¿Qué pica?  ", history: [{ role: "user", text: "Hola" }] })).toEqual({
       message: "¿Qué pica?",

@@ -116,7 +116,7 @@ describe("POST /api/mesa/[token]/chat", () => {
       const response = await call(nextToken(), { message: "tres fugazzetas, una calabresa y una pizza de la casa" });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        answer: `Le armé el pedido. ¿Lo confirma? ${CHAT_MESSAGES.orderPartial}`,
+        answer: `${CHAT_MESSAGES.orderProposed} Pedido: 3 × Fugazzeta. ${CHAT_MESSAGES.orderPartial}`,
         needsWaiter: false,
         order: { items: [{ productId: FUGAZZETA_ID, name: "Fugazzeta", quantity: 3, unitPriceCents: 1550000 }] },
       });
@@ -148,6 +148,8 @@ describe("POST /api/mesa/[token]/chat", () => {
       );
       const body = await (await call(nextToken(), { message: "una fugazzeta" })).json();
       expect(body.order).toEqual({ items: [{ productId: FUGAZZETA_ID, name: "Fugazzeta", quantity: 1, unitPriceCents: 1550000 }] });
+      // El texto que ve el cliente también sale de la base, nunca del modelo.
+      expect(body.answer).toBe(`${CHAT_MESSAGES.orderProposed} Pedido: 1 × Fugazzeta.`);
     });
   });
 

@@ -5,7 +5,8 @@ export const MAX_CART_LINES = 30;
 export type Cart = Readonly<Record<string, number>>;
 
 export type CartAction =
-  | { type: "add"; productId: string }
+  /** Suma `quantity` (1 por defecto) a lo que ya hay, con los topes del carrito. */
+  | { type: "add"; productId: string; quantity?: number }
   | { type: "remove"; productId: string }
   | { type: "set"; productId: string; quantity: number }
   | { type: "clear" }
@@ -14,9 +15,11 @@ export type CartAction =
 export function cartReducer(cart: Cart, action: CartAction): Cart {
   switch (action.type) {
     case "add": {
+      const amount = Math.floor(action.quantity ?? 1);
+      if (!Number.isFinite(amount) || amount <= 0) return cart;
       const current = cart[action.productId] ?? 0;
       if (current === 0 && Object.keys(cart).length >= MAX_CART_LINES) return cart;
-      return { ...cart, [action.productId]: Math.min(MAX_QUANTITY_PER_PRODUCT, current + 1) };
+      return { ...cart, [action.productId]: Math.min(MAX_QUANTITY_PER_PRODUCT, current + amount) };
     }
     case "remove":
       return cartReducer(cart, { type: "set", productId: action.productId, quantity: (cart[action.productId] ?? 0) - 1 });

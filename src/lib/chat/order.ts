@@ -30,10 +30,27 @@ export function validateOrderProposal(
   return { order: lines.length > 0 ? { items: lines } : null, dropped };
 }
 
+/** «2 × Muzzarella y 1 × Cerveza artesanal», con las líneas ya validadas (datos de la base). */
+export function orderSummary(order: ChatOrder): string {
+  const parts = order.items.map((item) => `${item.quantity} × ${item.name}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}` : parts[0];
+}
+
+/**
+ * Texto que acompaña a una propuesta de pedido. Es siempre fijo (`CHAT_MESSAGES.orderProposed`)
+ * más un resumen armado desde la base: el texto del modelo nunca llega al cliente, para que no
+ * pueda dar a entender que el pedido ya se hizo.
+ */
+export function proposalAnswer(order: ChatOrder, dropped: boolean): string {
+  const text = `${CHAT_MESSAGES.orderProposed} Pedido: ${orderSummary(order)}.`;
+  return (dropped ? `${text} ${CHAT_MESSAGES.orderPartial}` : text).slice(0, 1200);
+}
+
 /**
  * Convierte la respuesta del modelo en la respuesta al cliente. Si el modelo propuso un pedido:
  * con la cuenta pedida no se ofrece (y se explica); si no queda nada válido, se dice; si se
- * descartó algo, se aclara. Nunca se envía nada: el cliente confirma con un botón.
+ * descartó algo, se aclara. Con un pedido válido, el texto es siempre el fijo (nunca el del
+ * modelo). Nunca se envía nada: el cliente confirma con un botón.
  */
 export function resolveOrderProposal(
   reply: { answer: string; needsWaiter: boolean; order?: { items: readonly ProposedItem[] } },
@@ -48,9 +65,5 @@ export function resolveOrderProposal(
 
   const { order, dropped } = validateOrderProposal(proposal.items, state.products);
   if (!order) return { answer: CHAT_MESSAGES.orderNothingAvailable, needsWaiter: base.needsWaiter };
-  return {
-    ...base,
-    answer: dropped ? `${base.answer} ${CHAT_MESSAGES.orderPartial}`.slice(0, 1200) : base.answer,
-    order,
-  };
+  return { needsWaiter: base.needsWaiter, answer: proposalAnswer(order, dropped), order };
 }

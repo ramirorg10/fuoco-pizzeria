@@ -135,6 +135,35 @@ describe("TableApp", () => {
     expect(within(card).getByText("Pedido enviado")).toBeInTheDocument();
   });
 
+  it("dos tarjetas del chat agregadas seguidas se suman sin pisarse", async () => {
+    const reply = (quantity: number) =>
+      new Response(
+        JSON.stringify({
+          answer: "Le preparé este pedido. ¿Lo confirma con el botón?",
+          needsWaiter: false,
+          order: { items: [{ productId: MUZZA, name: "Muzzarella", quantity, unitPriceCents: 1200000 }] },
+        }),
+      );
+    vi.mocked(fetch).mockResolvedValueOnce(reply(2)).mockResolvedValueOnce(reply(3));
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
+
+    await user.click(screen.getByRole("button", { name: "Pregúntele a Fuoco" }));
+    const chat = screen.getByRole("dialog", { name: "Pregúntele a Fuoco" });
+    const input = within(chat).getByRole("textbox", { name: "Su pregunta o pedido" });
+    await user.type(input, "dos muzzas{Enter}");
+    await within(chat).findByRole("region", { name: "Pedido propuesto" });
+    await user.type(input, "tres muzzas más{Enter}");
+    await waitFor(() => expect(within(chat).getAllByRole("region", { name: "Pedido propuesto" })).toHaveLength(2));
+
+    const [first, second] = within(chat).getAllByRole("region", { name: "Pedido propuesto" });
+    await user.click(within(first).getByRole("button", { name: "Agregar al carrito" }));
+    await user.click(within(second).getByRole("button", { name: "Agregar al carrito" }));
+    await user.click(within(chat).getByRole("button", { name: "Cerrar chat" }));
+
+    expect(screen.getByRole("link", { name: "Ver pedido · 5 productos · $ 60.000" })).toBeInTheDocument();
+  });
+
   it("desde el chat, «Agregar al carrito» suma las líneas al carrito existente para editarlas", async () => {
     vi.mocked(fetch).mockResolvedValue(
       new Response(
