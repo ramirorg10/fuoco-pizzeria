@@ -30,7 +30,33 @@ describe("productFormSchema", () => {
       stock: 12,
       position: 3,
       is_active: true,
+      dietary: [],
+      allergens: [],
     });
+  });
+
+  it("lee las etiquetas y alérgenos marcados, sin duplicados y en orden canónico", () => {
+    const data = form(valid);
+    for (const tag of ["picante", "vegetariano", "picante"]) data.append("dietary", tag);
+    for (const allergen of ["lactosa", "gluten"]) data.append("allergens", allergen);
+    const { raw, input } = readProductForm(data);
+    expect(raw.dietary).toBe("picante,vegetariano,picante");
+    const parsed = productFormSchema.parse(input);
+    expect(parsed.dietary).toEqual(["vegetariano", "picante"]);
+    expect(parsed.allergens).toEqual(["gluten", "lactosa"]);
+  });
+
+  it("rechaza etiquetas o alérgenos que no existen", () => {
+    const data = form(valid);
+    data.append("dietary", "sin_gluten");
+    data.append("allergens", "'; drop table products; --");
+    const result = productFormSchema.safeParse(readProductForm(data).input);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const errors = zodFieldErrors(result.error);
+      expect(errors.dietary).toBe("Etiqueta no válida");
+      expect(errors.allergens).toBe("Alérgeno no válido");
+    }
   });
 
   it("stock vacío significa sin control y el checkbox ausente es false", () => {

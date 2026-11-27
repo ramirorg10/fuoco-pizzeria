@@ -18,7 +18,7 @@ export default async function NewProductPage() {
       <ProductForm
         action={createProduct}
         submitLabel="Crear producto"
-        defaults={{ name: "", description: "", category: "pizza", price: "", stock: "", position: "0", is_active: true }}
+        defaults={{ name: "", description: "", category: "pizza", price: "", stock: "", position: "0", is_active: true, dietary: [], allergens: [] }}
       />
     </div>
   );

@@ -35,6 +35,8 @@ export default async function EditProductPage({ params }: PageProps<"/panel/cart
           stock: product.stock === null ? "" : String(product.stock),
           position: String(product.position),
           is_active: product.is_active,
+          dietary: product.dietary,
+          allergens: product.allergens,
         }}
       />
     </div>

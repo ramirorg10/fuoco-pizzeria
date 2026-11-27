@@ -16,9 +16,9 @@ const AGUA = "33333333-3333-4333-8333-333333333333";
 const baseState: TableState = {
   table: { number: 4 },
   products: [
-    { id: MUZZA, name: "Muzzarella", description: "Clásica", category: "pizza", priceCents: 1200000, available: true },
-    { id: RUCULA, name: "Rúcula y crudo", description: "", category: "pizza", priceCents: 1800000, available: false },
-    { id: AGUA, name: "Agua sin gas", description: "", category: "bebida", priceCents: 250000, available: true },
+    { id: MUZZA, name: "Muzzarella", description: "Clásica", category: "pizza", priceCents: 1200000, available: true, dietary: ["vegetariano"], allergens: ["gluten", "lactosa"] },
+    { id: RUCULA, name: "Rúcula y crudo", description: "", category: "pizza", priceCents: 1800000, available: false, dietary: [], allergens: ["gluten", "lactosa"] },
+    { id: AGUA, name: "Agua sin gas", description: "", category: "bebida", priceCents: 250000, available: true, dietary: ["sin_tacc", "vegano", "sin_lactosa"], allergens: [] },
   ],
   session: null,
 };
@@ -72,6 +72,40 @@ describe("TableApp", () => {
     expect(within(rucula).getByText("Sin stock")).toBeInTheDocument();
     expect(within(rucula).queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByText(/unidades|quedan/i)).not.toBeInTheDocument();
+  });
+
+  it("muestra las etiquetas y alérgenos de cada producto", () => {
+    render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
+
+    const muzza = screen.getByRole("listitem", { name: "Muzzarella" });
+    expect(within(within(muzza).getByRole("list", { name: "Etiquetas" })).getByText("Vegetariano")).toBeInTheDocument();
+    expect(within(muzza).getByText("Contiene: gluten, lactosa")).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Rúcula y crudo" })).queryByRole("list", { name: "Etiquetas" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Preguntale a Fuoco" })).toBeInTheDocument();
+  });
+
+  it("desde el chat llama al mozo con la consulta y el aviso queda visible sobre el panel", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ answer: "No lo sé, preguntale al mozo.", needsWaiter: true })),
+    );
+    const actions = fakeActions();
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Preguntale a Fuoco" }));
+    const chat = screen.getByRole("dialog", { name: "Preguntale a Fuoco" });
+    await user.click(within(chat).getByRole("button", { name: "¿Qué es apto celíaco?" }));
+    await user.click(await within(chat).findByRole("button", { name: "Llamar al mozo" }));
+
+    expect(actions.callWaiter).toHaveBeenCalledWith(TOKEN, "¿Qué es apto celíaco?");
+    const status = await screen.findByRole("status");
+    expect(await within(status).findByText("Listo, el mozo ya viene.")).toBeInTheDocument();
+    // Los avisos van por encima del panel del chat (z-50) y arriba de la pantalla.
+    expect(status.parentElement).toHaveClass("z-[60]", "top-4");
+    expect(within(chat).getByRole("button", { name: "Mozo en camino" })).toBeDisabled();
+
+    await user.click(within(chat).getByRole("button", { name: "Cerrar chat" }));
+    expect(status.parentElement).not.toHaveClass("top-4");
   });
 
   it("arma el pedido, lo envía con las notas y pasa a «Mi mesa» con el total", async () => {

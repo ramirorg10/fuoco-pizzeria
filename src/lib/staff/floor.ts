@@ -6,7 +6,7 @@ type Session = Pick<Tables["table_sessions"]["Row"], "id" | "table_id" | "status
 type Order = Pick<Tables["orders"]["Row"], "id" | "session_id" | "table_id" | "status" | "total_cents" | "created_at" | "notes"> & {
   order_items: Pick<Tables["order_items"]["Row"], "id" | "product_name" | "quantity">[];
 };
-type Call = Pick<Tables["waiter_calls"]["Row"], "id" | "session_id" | "table_id" | "kind" | "created_at">;
+type Call = Pick<Tables["waiter_calls"]["Row"], "id" | "session_id" | "table_id" | "kind" | "created_at" | "note">;
 
 export type TableStatus = "free" | "occupied" | "waiter" | "bill";
 

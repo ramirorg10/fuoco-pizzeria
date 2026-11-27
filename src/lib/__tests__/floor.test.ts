@@ -32,8 +32,8 @@ describe("buildFloor", () => {
       order("o4", "s3", "t3", "received", 2000, "2026-11-27T20:01:00Z"),
     ],
     calls: [
-      { id: "c1", session_id: "s3", table_id: "t3", kind: "waiter", created_at: "2026-11-27T20:02:00Z" },
-      { id: "c2", session_id: "s2", table_id: "t2", kind: "bill", created_at: "2026-11-27T20:01:00Z" },
+      { id: "c1", session_id: "s3", table_id: "t3", kind: "waiter", created_at: "2026-11-27T20:02:00Z", note: "¿La fugazzeta es apta celíaco?" },
+      { id: "c2", session_id: "s2", table_id: "t2", kind: "bill", created_at: "2026-11-27T20:01:00Z", note: null },
     ],
   });
 
@@ -54,6 +54,8 @@ describe("buildFloor", () => {
       ["o1", 1],
     ]);
     expect(floor.calls.map((c) => c.id)).toEqual(["c2", "c1"]);
+    // La consulta del cliente llega con el aviso.
+    expect(floor.calls.find((c) => c.id === "c1")).toMatchObject({ tableNumber: 3, note: "¿La fugazzeta es apta celíaco?" });
   });
 
   it("resume el salón", () => {

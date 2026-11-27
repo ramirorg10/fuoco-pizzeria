@@ -7,6 +7,7 @@ import { FieldError } from "@/components/field-error";
 import { FormMessage } from "@/components/form-message";
 import { SubmitButton } from "@/components/submit-button";
 import { INITIAL_FORM_STATE, type FormState } from "@/lib/forms";
+import { ALLERGENS, ALLERGEN_LABELS, DIETARY_LABELS, DIETARY_TAGS } from "@/lib/menu/dietary";
 
 export type ProductFormDefaults = {
   name: string;
@@ -16,6 +17,8 @@ export type ProductFormDefaults = {
   stock: string;
   position: string;
   is_active: boolean;
+  dietary: string[];
+  allergens: string[];
 };
 
 type Props = {
@@ -27,7 +30,11 @@ type Props = {
 export function ProductForm({ action, defaults, submitLabel }: Props) {
   const [state, formAction] = useActionState(action, INITIAL_FORM_STATE);
   const errors = state.fieldErrors ?? {};
-  const value = (field: Exclude<keyof ProductFormDefaults, "is_active">) => state.values?.[field] ?? defaults[field];
+  const value = (field: Exclude<keyof ProductFormDefaults, "is_active" | "dietary" | "allergens">) =>
+    state.values?.[field] ?? defaults[field];
+  // Tras un error se repinta lo enviado (listas separadas por comas); si no, los valores guardados.
+  const checkedList = (field: "dietary" | "allergens") =>
+    state.values ? (state.values[field] ?? "").split(",").filter(Boolean) : defaults[field];
 
   const describedBy = (field: string, hint?: string) =>
     [errors[field] ? `${field}-error` : null, hint].filter(Boolean).join(" ") || undefined;
@@ -127,6 +134,25 @@ export function ProductForm({ action, defaults, submitLabel }: Props) {
         </div>
       </div>
 
+      <div className="grid gap-5 sm:grid-cols-2">
+        <CheckboxGroup
+          name="dietary"
+          legend="Etiquetas"
+          hint="Las ve el cliente en la carta y las usa el asistente."
+          options={DIETARY_TAGS.map((tag) => ({ value: tag, label: DIETARY_LABELS[tag] }))}
+          checked={checkedList("dietary")}
+          error={errors.dietary}
+        />
+        <CheckboxGroup
+          name="allergens"
+          legend="Alérgenos (contiene)"
+          hint="Marcá todo lo que lleva, aunque sea en poca cantidad."
+          options={ALLERGENS.map((allergen) => ({ value: allergen, label: ALLERGEN_LABELS[allergen] }))}
+          checked={checkedList("allergens")}
+          error={errors.allergens}
+        />
+      </div>
+
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2/60 p-4">
         <input
           id="is_active"
@@ -153,5 +179,51 @@ export function ProductForm({ action, defaults, submitLabel }: Props) {
         </Link>
       </div>
     </form>
+  );
+}
+
+function CheckboxGroup({
+  name,
+  legend,
+  hint,
+  options,
+  checked,
+  error,
+}: {
+  name: string;
+  legend: string;
+  hint: string;
+  options: { value: string; label: string }[];
+  checked: string[];
+  error?: string;
+}) {
+  const hintId = `${name}-hint`;
+  const errorId = `${name}-error`;
+  return (
+    <fieldset
+      className="rounded-2xl border border-border p-4"
+      aria-describedby={[hintId, error ? errorId : null].filter(Boolean).join(" ")}
+      aria-invalid={Boolean(error) || undefined}
+    >
+      <legend className="px-1 text-sm font-semibold">{legend}</legend>
+      <p id={hintId} className="mb-3 text-xs text-muted">
+        {hint}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((option) => (
+          <label key={option.value} className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name={name}
+              value={option.value}
+              defaultChecked={checked.includes(option.value)}
+              className="h-4 w-4 rounded accent-[var(--accent)]"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      <FieldError id={errorId} message={error} />
+    </fieldset>
   );
 }

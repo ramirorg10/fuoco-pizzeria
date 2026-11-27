@@ -16,6 +16,22 @@ insert into public.products (name, description, category, price_cents, stock, po
   ('Cerveza artesanal', 'IPA de la casa, pinta.',                                       'bebida', 550000, null, 5),
   ('Copa de vino tinto','Malbec de Mendoza.',                                           'bebida', 600000, null, 6);
 
+-- Etiquetas dietarias y alérgenos de la carta de demostración (las mismas que carga la migración menu_info).
+update public.products set dietary = array['vegetariano'],            allergens = array['gluten', 'lactosa']
+  where name in ('Muzzarella', 'Napolitana', 'Fugazzeta', 'Margherita', 'Cuatro quesos');
+update public.products set dietary = array['picante'],                allergens = array['gluten', 'lactosa']
+  where name = 'Calabresa';
+update public.products set dietary = array[]::text[],                 allergens = array['gluten', 'lactosa']
+  where name in ('Jamón y morrones', 'Rúcula y crudo');
+update public.products set dietary = array['sin_tacc', 'vegano', 'sin_lactosa'], allergens = array[]::text[]
+  where name in ('Agua sin gas', 'Agua con gas', 'Gaseosa cola', 'Limonada');
+-- La cerveza artesanal es de cebada (gluten). Ni la cerveza ni el vino se marcan veganos:
+-- pueden clarificarse con productos animales. El vino además lleva sulfitos.
+update public.products set dietary = array['sin_lactosa'],             allergens = array['gluten']
+  where name = 'Cerveza artesanal';
+update public.products set dietary = array['sin_tacc', 'sin_lactosa'], allergens = array['sulfitos']
+  where name = 'Copa de vino tinto';
+
 -- La mesa 1 tiene un token fijo para poder enlazarla desde la portada (DEMO_TABLE_TOKEN).
 insert into public.dining_tables (number, seats, token) values
   (1, 4, 'f0cc0de1a0e14b6f9a2c3d4e5f6a7b8c');

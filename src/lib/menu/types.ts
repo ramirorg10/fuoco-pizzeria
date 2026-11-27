@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Database } from "@/lib/supabase/database.types";
+import { normalizeAllergens, normalizeDietary } from "./dietary";
 
 type Enums = Database["public"]["Enums"];
 export type ProductCategory = Enums["product_category"];
@@ -31,6 +32,9 @@ export const NEXT_ORDER_STATUS: Record<OrderStatus, OrderStatus | null> = {
 // --- Respuesta de get_table_state: se valida porque viene de fuera del proceso. ---
 
 const menuProductSchema = z.object({
+  // Etiquetas y alérgenos: valores desconocidos se descartan; si faltan (BD sin migrar), lista vacía.
+  dietary: z.array(z.string()).default([]).transform(normalizeDietary),
+  allergens: z.array(z.string()).default([]).transform(normalizeAllergens),
   id: z.uuid(),
   name: z.string(),
   description: z.string(),

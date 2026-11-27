@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ALLERGENS, DIETARY_TAGS, normalizeAllergens, normalizeDietary } from "@/lib/menu/dietary";
 import { parsePriceToCents } from "@/lib/money";
 
 const optionalInt = (label: string, min: number, max: number) =>
@@ -35,13 +36,28 @@ export const productFormSchema = z.object({
   stock: optionalInt("El stock", 0, 100000),
   position: optionalInt("El orden", 0, 999).transform((value) => value ?? 0),
   is_active: z.boolean(),
+  dietary: z
+    .array(z.enum(DIETARY_TAGS, { message: "Etiqueta no válida" }))
+    .max(DIETARY_TAGS.length)
+    .transform(normalizeDietary),
+  allergens: z
+    .array(z.enum(ALLERGENS, { message: "Alérgeno no válido" }))
+    .max(ALLERGENS.length)
+    .transform(normalizeAllergens),
 });
 
 export type ProductFormValues = z.output<typeof productFormSchema>;
 
 export const PRODUCT_FIELDS = ["name", "description", "category", "price", "stock", "position"] as const;
 
-/** Lee el formulario de producto (los checkboxes ausentes son `false`). */
+function readList(formData: FormData, name: string): string[] {
+  return formData.getAll(name).filter((value): value is string => typeof value === "string");
+}
+
+/**
+ * Lee el formulario de producto (los checkboxes ausentes son `false`). `raw` guarda lo enviado
+ * como texto (las listas separadas por comas) para volver a pintarlo si hay errores.
+ */
 export function readProductForm(formData: FormData) {
   const raw: Record<string, string> = {};
   for (const field of PRODUCT_FIELDS) {
@@ -49,8 +65,12 @@ export function readProductForm(formData: FormData) {
     raw[field] = typeof value === "string" ? value : "";
   }
   const isActive = formData.get("is_active") === "on";
+  const dietary = readList(formData, "dietary");
+  const allergens = readList(formData, "allergens");
   raw.is_active = isActive ? "on" : "";
-  return { raw, input: { ...raw, is_active: isActive } };
+  raw.dietary = dietary.join(",");
+  raw.allergens = allergens.join(",");
+  return { raw, input: { ...raw, is_active: isActive, dietary, allergens } };
 }
 
 /** Rango de lugares por mesa (igual que el `check` de `dining_tables.seats`). */

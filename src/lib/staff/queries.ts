@@ -15,7 +15,7 @@ export async function getFloor(): Promise<Floor> {
   const [tables, sessions, calls] = await Promise.all([
     supabase.from("dining_tables").select("id, number, seats, is_active").order("number"),
     supabase.from("table_sessions").select("id, table_id, status, opened_at, bill_requested_at").neq("status", "closed"),
-    supabase.from("waiter_calls").select("id, session_id, table_id, kind, created_at").is("attended_at", null),
+    supabase.from("waiter_calls").select("id, session_id, table_id, kind, created_at, note").is("attended_at", null),
   ]);
 
   for (const result of [tables, sessions, calls]) {

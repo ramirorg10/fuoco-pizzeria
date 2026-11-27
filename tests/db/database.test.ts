@@ -72,7 +72,7 @@ describe("cliente anónimo: carta", () => {
     for (const product of s!.products) {
       expect(product).not.toHaveProperty("stock");
       expect(Object.keys(product).sort()).toEqual(
-        ["available", "category", "description", "id", "name", "priceCents"].sort(),
+        ["allergens", "available", "category", "description", "dietary", "id", "name", "priceCents"].sort(),
       );
     }
     expect(s?.products.find((p) => p.name === "Rúcula y crudo")?.available).toBe(false);
@@ -86,6 +86,19 @@ describe("cliente anónimo: carta", () => {
       expect(await state(token)).toBeNull();
     },
   );
+
+  it("expone etiquetas y alérgenos de cada producto (sin stock)", async () => {
+    const products = (await state())!.products;
+    const byName = (name: string) => products.find((p) => p.name === name)!;
+    expect(byName("Calabresa")).toMatchObject({ dietary: ["picante"], allergens: ["gluten", "lactosa"] });
+    expect(byName("Fugazzeta").dietary).toEqual(["vegetariano"]);
+    expect(byName("Agua sin gas")).toMatchObject({ dietary: ["sin_tacc", "vegano", "sin_lactosa"], allergens: [] });
+    expect(byName("Jamón y morrones").dietary).toEqual([]);
+    // Cerveza y vino pueden clarificarse con productos animales: no se marcan veganos.
+    expect(byName("Cerveza artesanal")).toMatchObject({ dietary: ["sin_lactosa"], allergens: ["gluten"] });
+    expect(byName("Copa de vino tinto").dietary).not.toContain("vegano");
+    for (const product of products) expect(product).not.toHaveProperty("stock");
+  });
 
   it("no ve productos desactivados ni mesas desactivadas", async () => {
     await db.exec("update public.products set is_active = false where name = 'Muzzarella'");
@@ -239,6 +252,34 @@ describe("cliente anónimo: mozo y cuenta", () => {
     expect(await rpc("anon", "public.call_waiter($1)", [DEMO_TOKEN])).toBe("ok");
   });
 
+  it("la consulta para el mozo queda guardada y se actualiza si ya había un llamado", async () => {
+    expect(await rpc("anon", "public.call_waiter($1, $2)", [DEMO_TOKEN, "  ¿La fugazzeta es apta celíaco?  "])).toBe("ok");
+    const note = async () => (await one<{ note: string | null }>(db, "select note from public.waiter_calls")).note;
+    expect(await note()).toBe("¿La fugazzeta es apta celíaco?");
+    expect(await rpc("anon", "public.call_waiter($1, $2)", [DEMO_TOKEN, "¿Y la calabresa pica mucho?"])).toBe(
+      "already_called",
+    );
+    expect(await note()).toBe("¿Y la calabresa pica mucho?");
+    // Sin consulta no se borra la que ya había.
+    expect(await rpc("anon", "public.call_waiter($1)", [DEMO_TOKEN])).toBe("already_called");
+    expect(await note()).toBe("¿Y la calabresa pica mucho?");
+  });
+
+  it("una consulta vacía se guarda como llamado sin nota", async () => {
+    expect(await rpc("anon", "public.call_waiter($1, $2)", [DEMO_TOKEN, "   "])).toBe("ok");
+    expect((await one<{ note: string | null }>(db, "select note from public.waiter_calls")).note).toBeNull();
+  });
+
+  it("rechaza consultas de más de 300 caracteres", async () => {
+    await expect(rpc("anon", "public.call_waiter($1, $2)", [DEMO_TOKEN, "a".repeat(301)])).rejects.toThrow(
+      /Consulta demasiado larga/,
+    );
+    expect(await rpc("anon", "public.call_waiter($1, $2)", [DEMO_TOKEN, "a".repeat(300)])).toBe("ok");
+    await expect(
+      db.query("update public.waiter_calls set note = $1", ["b".repeat(301)]),
+    ).rejects.toThrow(/waiter_calls_note_valid/);
+  });
+
   it("no se puede pedir la cuenta sin consumo", async () => {
     expect(await rpc("anon", "public.request_bill($1)", [DEMO_TOKEN])).toBe("nothing_to_pay");
   });
@@ -369,6 +410,34 @@ describe("administración", () => {
     const result = await as(db, MOZO_ID, () => db.query("update public.products set stock = 0 where name = 'Napolitana'"));
     expect(result.affectedRows).toBe(0);
     expect(await stock("Napolitana")).toBe(50);
+  });
+
+  it("solo admin edita etiquetas y alérgenos; valores desconocidos se rechazan", async () => {
+    const tags = async () =>
+      one<{ dietary: string[]; allergens: string[] }>(
+        db,
+        "select dietary, allergens from public.products where name = 'Napolitana'",
+      );
+    await as(db, ADMIN_ID, () =>
+      db.query("update public.products set dietary = array['vegetariano','picante'], allergens = array['gluten'] where name = 'Napolitana'"),
+    );
+    expect(await tags()).toEqual({ dietary: ["vegetariano", "picante"], allergens: ["gluten"] });
+
+    const result = await as(db, MOZO_ID, () =>
+      db.query("update public.products set dietary = array['sin_tacc'] where name = 'Napolitana'"),
+    );
+    expect(result.affectedRows).toBe(0);
+    await expect(
+      as(db, "anon", () => db.query("update public.products set dietary = array['sin_tacc'] where name = 'Napolitana'")),
+    ).rejects.toThrow(/permission denied/);
+    expect((await tags()).dietary).toEqual(["vegetariano", "picante"]);
+
+    await expect(
+      as(db, ADMIN_ID, () => db.query("update public.products set dietary = array['keto'] where name = 'Napolitana'")),
+    ).rejects.toThrow(/products_dietary_valid/);
+    await expect(
+      as(db, ADMIN_ID, () => db.query("update public.products set allergens = array['polen'] where name = 'Napolitana'")),
+    ).rejects.toThrow(/products_allergens_valid/);
   });
 
   it("admin edita los lugares de una mesa; el mozo no; fuera de rango se rechaza", async () => {

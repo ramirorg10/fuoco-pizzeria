@@ -31,6 +31,10 @@ export type Database = {
           stock: number | null;
           is_active: boolean;
           position: number;
+          /** Valores permitidos: ver `DIETARY_TAGS` (check en la BD). */
+          dietary: string[];
+          /** Valores permitidos: ver `ALLERGENS` (check en la BD). */
+          allergens: string[];
           created_at: string;
           updated_at: string;
         };
@@ -42,6 +46,8 @@ export type Database = {
           stock?: number | null;
           is_active?: boolean;
           position?: number;
+          dietary?: string[];
+          allergens?: string[];
         };
         Update: {
           name?: string;
@@ -51,6 +57,8 @@ export type Database = {
           stock?: number | null;
           is_active?: boolean;
           position?: number;
+          dietary?: string[];
+          allergens?: string[];
         };
         Relationships: [];
       };
@@ -119,6 +127,7 @@ export type Database = {
           created_at: string;
           attended_at: string | null;
           attended_by: string | null;
+          note: string | null;
         };
         Insert: { [_ in never]: never };
         Update: { [_ in never]: never };
@@ -132,7 +141,7 @@ export type Database = {
     Functions: {
       get_table_state: { Args: { p_token: string }; Returns: Json };
       place_order: { Args: { p_token: string; p_items: Json; p_notes?: string | null }; Returns: Json };
-      call_waiter: { Args: { p_token: string }; Returns: string };
+      call_waiter: { Args: { p_token: string; p_note?: string | null }; Returns: string };
       request_bill: { Args: { p_token: string }; Returns: string };
       staff_role: { Args: Record<PropertyKey, never>; Returns: Enums["staff_role"] | null };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };

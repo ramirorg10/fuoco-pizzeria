@@ -5,6 +5,7 @@ import { productImage } from "@/lib/menu/product-images";
 import { formatPrice } from "@/lib/money";
 import type { MenuProduct } from "@/lib/menu/types";
 import { MAX_QUANTITY_PER_PRODUCT } from "@/lib/table/cart";
+import { DietaryChips } from "./dietary-chips";
 import { ProductArt } from "./product-art";
 import { ProductPhoto } from "./product-photo";
 import { QuantityStepper } from "./quantity-stepper";
@@ -58,6 +59,7 @@ export function ProductCard({ product, quantity, canOrder, onAdd, onRemove, eage
         {!image && soldOutChip}
       </div>
       {product.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{product.description}</p>}
+      <DietaryChips dietary={product.dietary} allergens={product.allergens} />
       <div className="mt-auto flex items-end justify-between gap-2 pt-3">
         <p className={`tabular text-lg font-bold ${soldOut ? "text-muted line-through decoration-1" : ""}`}>
           {formatPrice(product.priceCents)}

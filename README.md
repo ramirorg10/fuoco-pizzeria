@@ -27,16 +27,21 @@ cliente nunca ve salvo cuando un producto se agota.
 - **Llamar al mozo**: si ya lo llamaste, no se duplica.
 - **Pedir la cuenta**: pide confirmación con el total. Después la carta queda solo para mirar.
 - Si un producto se agota mientras armás el pedido, la app te avisa y lo saca del carrito.
+- Cada producto muestra sus **etiquetas** (Sin TACC, Vegetariano, Vegano, Picante, Sin lactosa) y
+  qué **alérgenos** contiene.
+- **Preguntale a Fuoco**: un chat (Google Gemini) que responde sobre la carta —celíacos, ingredientes,
+  vegetariano, qué pica— usando solo los datos cargados. Si no lo sabe, lo dice y ofrece
+  **«Llamar al mozo»**, que le manda la pregunta al panel del personal.
 
 **Mozo** (`/panel`)
 - Salón en vivo: mesas libres, ocupadas, llamando o pidiendo la cuenta, con su consumo.
 - Pedidos en curso: pasar a cocina, marcar entregado o cancelar. Cancelar devuelve el stock.
-- Avisos: atender llamadas y **cobrar y liberar la mesa**. Para cobrar, todos los pedidos tienen
+- Avisos: atender llamadas (si vienen del chat, con la consulta: «Mesa 3 pregunta: …») y **cobrar y liberar la mesa**. Para cobrar, todos los pedidos tienen
   que estar entregados o cancelados.
 
 **Administrador** (además de lo anterior)
 - **Carta y stock** (`/panel/carta`): ajustes rápidos −1/+1/+10 (atómicos), alertas de stock bajo,
-  alta y edición de productos y ocultar productos. Un stock vacío significa «sin control», por ejemplo para bebidas.
+  alta y edición de productos (con etiquetas y alérgenos) y ocultar productos. Un stock vacío significa «sin control», por ejemplo para bebidas.
 - **Mesas y QR** (`/panel/mesas`): crear mesas, editar sus lugares (stepper −/+ en cada tarjeta),
   QR listos para imprimir con el logo, **regenerar QR** (invalida el anterior al instante), deshabilitar
   mesas y **eliminarlas** (con confirmación; se borra su QR y su historial, y no se puede con la cuenta abierta).
@@ -90,6 +95,10 @@ cliente nunca ve salvo cuando un producto se agota.
 | Funciones `security definer` | Todas con `set search_path = ''` y `execute` revocado por defecto: solo se conceden las necesarias. |
 | Open redirect tras el login | `safeNextPath` solo acepta rutas internas. |
 | Fugas de errores | El usuario ve mensajes en español. El código técnico queda en el log del servidor. |
+| El chat de la mesa | `POST /api/mesa/[token]/chat` valida token y mensaje con Zod (máx. 500 caracteres, historial de 10), arma el contexto **sin stock**, limita a 10 preguntas por minuto y mesa, corta a los 12 s y ante cualquier error responde un mensaje amable con el botón del mozo. Las instrucciones le prohíben inventar, dar consejos médicos o asegurar «apto celíaco» sin etiqueta. |
+| Clave de Gemini | `GEMINI_API_KEY` y `GEMINI_MODEL` son **solo de servidor** (sin `NEXT_PUBLIC_`), viajan en la cabecera `x-goog-api-key` y nunca aparecen en respuestas ni logs. |
+| Consulta al mozo | `call_waiter(token, nota)` sigue siendo una de las 4 funciones de `anon`; la nota se recorta y se rechaza por encima de 300 caracteres (también con un `check` en la tabla). |
+| Etiquetas de la carta | `dietary` y `allergens` con `check` de valores permitidos y grants por columna: solo admin las edita (RLS). |
 | Claves | Solo la *publishable key*, que es pública por diseño. No se usa la *secret key*. `.env*` está en `.gitignore`. |
 
 ## El equipo de agentes
@@ -114,11 +123,14 @@ npm run check     # lint + typecheck + test + build (lo mismo que la CI)
 
 - **Base de datos** (`tests/db`): aplica la migración real sobre **PGlite** (Postgres en
   WebAssembly) con `auth.uid()`, roles y `realtime.send()` simulados. Prueba RLS, permisos, stock
-  atómico (todo o nada), transiciones de pedidos, cobro, regeneración de QR, borrado de mesas y que Realtime caído
+  atómico (todo o nada), transiciones de pedidos, cobro, regeneración de QR, borrado de mesas, etiquetas de la carta,
+  consultas al mozo y que Realtime caído
   no rompa nada.
 - **Lógica** (`src/lib/__tests__`): carrito, precios, mensajes, vista del salón, validaciones y redirecciones seguras.
-- **Componentes** (`src/components/__tests__`): flujo completo del cliente, botones de acción y login,
-  usando Testing Library como lo haría un usuario.
+- **Componentes** (`src/components/__tests__`): flujo completo del cliente, chat «Preguntale a Fuoco»,
+  botones de acción y login, usando Testing Library como lo haría un usuario.
+- **API** (`tests/api`): la ruta del chat con `fetch` simulado (respuesta correcta, error, timeout,
+  sin clave, límite de frecuencia y token inválido). Los tests nunca llaman a Gemini de verdad.
 
 ## Puesta en marcha
 
@@ -152,6 +164,9 @@ npm run dev                  # http://localhost:3000
    Opcionales: `DEMO_TABLE_TOKEN` (botón de la portada) y `NEXT_PUBLIC_SITE_URL` (dominio de
    producción para los QR impresos y las URLs absolutas de la imagen Open Graph). Si no la definís,
    la metadata usa `VERCEL_PROJECT_PRODUCTION_URL`, que Vercel define solo en cada build.
+   Para el chat: `GEMINI_API_KEY` (clave de [Google AI Studio](https://aistudio.google.com/apikey),
+   **sin** `NEXT_PUBLIC_`) y, opcional, `GEMINI_MODEL` (por defecto `gemini-2.5-flash`). Sin clave,
+   el chat avisa que el asistente no está disponible y ofrece llamar al mozo.
 3. **Settings › Deployment Protection › Vercel Authentication: desactivado**, para que la URL de
    producción sea pública.
 
@@ -171,5 +186,13 @@ npm run dev                  # http://localhost:3000
 - **Fotos de las pizzas: Unsplash** (licencia Unsplash, uso libre), servidas desde su CDN
   (`images.unsplash.com`) con `next/image`; no se guardan en el repo. Los productos sin foto
   (bebidas o pizzas nuevas) muestran una ilustración por categoría.
+- **Asistente con Gemini por REST** (`fetch`, sin SDK ni dependencias nuevas) y salida JSON
+  estructurada `{ answer, needsWaiter }`. Si la respuesta no se puede interpretar, se trata como «no sé»
+  y se ofrece el mozo. El historial vive solo en el navegador de la mesa: no se guarda en la base.
+- **Límite de frecuencia en memoria**, por instancia del servidor: en Vercel cada instancia lleva su
+  propia cuenta, así que el tope real puede ser algo mayor. Alcanza para frenar abusos de una mesa; un
+  límite global necesitaría un almacén compartido (por ejemplo, Redis).
+- **Etiquetas de la demo**: cargadas con criterio conservador. Solo bebidas sin gluten llevan «Sin TACC»;
+  ninguna pizza, porque la masa lleva harina de trigo. Ante la duda, el asistente deriva al mozo.
 - El cliente ve «Sin stock» pero **nunca cuántas unidades quedan**. Si pide más de lo que hay,
   el mensaje nombra el producto sin dar la cifra.

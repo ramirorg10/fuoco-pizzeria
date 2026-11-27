@@ -26,6 +26,9 @@ const orderInputSchema = z.object({
   notes: z.string().trim().max(280).optional(),
 });
 
+/** Consulta opcional que acompaña al aviso al mozo (por ejemplo, la pregunta hecha al asistente). */
+const waiterNoteSchema = z.string().trim().max(300).optional();
+
 const orderResultSchema = z.object({
   ok: z.boolean(),
   error: z.string().optional(),
@@ -84,13 +87,17 @@ async function simpleTableAction(
   rpcName: "call_waiter" | "request_bill",
   token: string,
   toMessage: (result: string) => { ok: boolean; message: string },
+  extraArgs: { p_note?: string | null } = {},
 ): Promise<TableActionResult> {
   if (!tableTokenSchema.safeParse(token).success) {
     return { ok: false, message: INVALID_QR, state: null, invalidTable: true };
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc(rpcName, { p_token: token });
+  const { data, error } =
+    rpcName === "call_waiter"
+      ? await supabase.rpc("call_waiter", { p_token: token, ...extraArgs })
+      : await supabase.rpc("request_bill", { p_token: token });
   if (error) {
     console.error(rpcName, error.code, error.message);
     return { ...toMessage("error"), ok: false, state: await freshState(token) };
@@ -99,8 +106,12 @@ async function simpleTableAction(
   return { ...toMessage(result), state: await freshState(token), invalidTable: result === "invalid_table" };
 }
 
-export async function callWaiter(token: string): Promise<TableActionResult> {
-  return simpleTableAction("call_waiter", token, waiterMessage);
+export async function callWaiter(token: string, note?: string): Promise<TableActionResult> {
+  const parsedNote = waiterNoteSchema.safeParse(note);
+  if (!parsedNote.success) {
+    return { ok: false, message: "La consulta es demasiado larga (máximo 300 caracteres).", state: await freshState(token) };
+  }
+  return simpleTableAction("call_waiter", token, waiterMessage, { p_note: parsedNote.data || null });
 }
 
 export async function requestBill(token: string): Promise<TableActionResult> {

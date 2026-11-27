@@ -15,11 +15,12 @@ import { CartPanel } from "./cart-panel";
 import { InvalidTable } from "./invalid-table";
 import { ProductCard } from "./product-card";
 import { ServiceActions, type ServiceActionsProps } from "./service-actions";
+import { TableChat } from "./table-chat";
 import { TableSummary } from "./table-summary";
 
 export type TableActions = {
   placeOrder: (input: { token: string; items: { productId: string; quantity: number }[]; notes?: string }) => Promise<TableActionResult>;
-  callWaiter: (token: string) => Promise<TableActionResult>;
+  callWaiter: (token: string, note?: string) => Promise<TableActionResult>;
   requestBill: (token: string) => Promise<TableActionResult>;
 };
 
@@ -49,6 +50,7 @@ export function TableApp({ token, initialState, actions }: Props) {
   const [cart, dispatch] = useReducer(cartReducer, {});
   const [tab, setTab] = useState<Tab>("pizza");
   const [notice, setNotice] = useState<Notice>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   // Clave de la cuenta en la que se abrió la confirmación de «Pedir la cuenta» (null = cerrada).
   // Se deriva en cada render: si el mozo cobra o empieza otra cuenta, la confirmación caduca sola.
   const [billConfirmationFor, setBillConfirmationFor] = useState<string | null>(null);
@@ -189,7 +191,7 @@ export function TableApp({ token, initialState, actions }: Props) {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 pt-5 pb-36">
+      <div className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 pt-5 pb-48">
         {tab === "mesa" ? (
           <TableSummary {...service} />
         ) : (
@@ -241,11 +243,23 @@ export function TableApp({ token, initialState, actions }: Props) {
         )}
       </div>
 
-      {/* Avisos (toasts), encima de la barra del carrito. La región `status` está siempre montada
+      <TableChat
+        token={token}
+        waiterCalled={Boolean(state.session?.waiterCalled)}
+        pending={pending}
+        raised={showCartBar}
+        onCallWaiter={(note) => run(() => actions.callWaiter(token, note.slice(0, 300)))}
+        onOpenChange={setChatOpen}
+      />
+
+      {/* Avisos (toasts), encima de la barra del carrito, del botón y del panel del chat (con el chat
+          abierto van arriba de la pantalla para no tapar la conversación). La región `status` está siempre montada
           para que los lectores de pantalla anuncien cada cambio de texto; los errores van en un
           `alert`, que se anuncia al aparecer. */}
       <div
-        className={`pointer-events-none fixed inset-x-0 z-40 px-4 ${showCartBar ? "bottom-28" : "bottom-6"} mb-[env(safe-area-inset-bottom)]`}
+        className={`pointer-events-none fixed inset-x-0 z-[60] px-4 ${
+          chatOpen ? "top-4 mt-[env(safe-area-inset-top)]" : `${showCartBar ? "bottom-44" : "bottom-20"} mb-[env(safe-area-inset-bottom)]`
+        }`}
       >
         <div role="status">{notice?.kind === "ok" && <Toast notice={notice} onClose={() => setNotice(null)} />}</div>
         {notice?.kind === "error" && (

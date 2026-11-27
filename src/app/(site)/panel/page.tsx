@@ -160,7 +160,8 @@ export default async function FloorPage({ searchParams }: PageProps<"/panel">) {
                       </span>
                       <div>
                         <p className="font-semibold">
-                          Mesa {call.tableNumber} {isBill ? "pidió la cuenta" : "llama al mozo"}
+                          Mesa {call.tableNumber}{" "}
+                          {isBill ? "pidió la cuenta" : call.note ? "pregunta:" : "llama al mozo"}
                         </p>
                         <p className="flex items-center gap-1 text-sm text-muted">
                           <ClockIcon className="h-3.5 w-3.5" />
@@ -168,6 +169,11 @@ export default async function FloorPage({ searchParams }: PageProps<"/panel">) {
                         </p>
                       </div>
                     </div>
+                    {!isBill && call.note && (
+                      <blockquote className="rounded-xl border border-amber/30 bg-amber-soft px-3 py-2 text-sm font-medium break-words text-foreground">
+                        «{call.note}»
+                      </blockquote>
+                    )}
                     {isBill && table && (
                       <p className="display tabular text-3xl font-semibold">{formatPrice(table.totalCents)}</p>
                     )}

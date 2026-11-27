@@ -127,3 +127,33 @@ sobrevivía a un cobro hecho por el mozo y podía reaparecer en la cuenta siguie
 Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (230) · build ✅ sin avisos
 
 **Tarea 4 terminada.**
+
+---
+
+## Tarea 5 · Asistente de la carta con Gemini
+
+Pedido de la persona: un chat que responda dudas de la carta (apto celíaco, vegetariano, etc.). Si
+no sabe, lo dice y ofrece «Llamar al mozo», y el mozo recibe la consulta en su panel.
+
+### Vuelta 1 · Testing → **FALLA**
+Comprobaciones: lint ✅ · typecheck ✅ · test ✅ (294) · build ✅ sin avisos
+
+- [D-07] El tope del cuerpo del chat dependía solo de `Content-Length`; un envío chunked sin esa
+  cabecera se leía entero.
+- [D-11] El código que maneja `GEMINI_API_KEY` no importaba `server-only`.
+
+Sugerencias que el Orquestador pasó a Develop: el aviso de «mozo en camino» quedaba tapado por el
+chat, y «Cerveza artesanal» no debe figurar como vegana (igual criterio que el vino).
+
+### Vuelta 2 · Testing → **PASA**
+Comprobaciones (build limpio): lint ✅ · typecheck ✅ · test ✅ (297) · build ✅ sin avisos · D-01…D-20 ✅ o N/A
+
+- Lectura del cuerpo por stream con corte a 32 KB (413) antes de parsear.
+- `getGeminiEnv` en `src/lib/chat/env.ts` con `import "server-only"`; también en `gemini.ts`.
+- Sin claves en el repo ni en el historial.
+
+La migración `20261127030000_menu_info.sql` la aplica el Orquestador en Supabase antes del deploy.
+La clave `GEMINI_API_KEY` la carga la persona en Vercel; sin ella el chat responde «no disponible»
+y ofrece llamar al mozo.
+
+**Tarea 5 terminada.**
