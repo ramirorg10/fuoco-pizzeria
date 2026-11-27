@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+
+import { zodFieldErrors } from "@/lib/auth/schema";
+import { productFormSchema, readProductForm, stockDeltaSchema, tableFormSchema } from "@/lib/menu/product-schema";
+
+function form(entries: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(entries)) data.set(key, value);
+  return data;
+}
+
+const valid = { name: " Fugazzeta ", description: "Con cebolla", category: "pizza", price: "15.500", stock: "12", position: "3", is_active: "on" };
+
+describe("productFormSchema", () => {
+  it("normaliza un producto válido", () => {
+    const { input } = readProductForm(form(valid));
+    expect(productFormSchema.parse(input)).toEqual({
+      name: "Fugazzeta",
+      description: "Con cebolla",
+      category: "pizza",
+      price: 1550000,
+      stock: 12,
+      position: 3,
+      is_active: true,
+    });
+  });
+
+  it("stock vacío significa sin control y el checkbox ausente es false", () => {
+    const { raw, input } = readProductForm(form({ ...valid, stock: "", position: "", is_active: "" }));
+    const parsed = productFormSchema.parse({ ...input, is_active: false });
+    expect(parsed.stock).toBeNull();
+    expect(parsed.position).toBe(0);
+    expect(raw.is_active).toBe("");
+  });
+
+  it.each([
+    [{ name: "" }, "name", "obligatorio"],
+    [{ name: "x".repeat(81) }, "name", "80"],
+    [{ price: "gratis" }, "price", "precio válido"],
+    [{ price: "0" }, "price", "precio válido"],
+    [{ stock: "-1" }, "stock", "número entero"],
+    [{ stock: "2.5" }, "stock", "número entero"],
+    [{ stock: "100001" }, "stock", "entre 0 y 100000"],
+    [{ category: "postre" }, "category", "categoría"],
+    [{ description: "x".repeat(241) }, "description", "240"],
+  ])("rechaza %j", (override, field, fragment) => {
+    const { input } = readProductForm(form({ ...valid, ...override }));
+    const result = productFormSchema.safeParse(input);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(zodFieldErrors(result.error)[field]).toContain(fragment);
+  });
+});
+
+describe("tableFormSchema", () => {
+  it("exige número y pone 4 lugares por defecto", () => {
+    expect(tableFormSchema.parse({ number: "7", seats: "" })).toEqual({ number: 7, seats: 4 });
+    expect(tableFormSchema.safeParse({ number: "", seats: "4" }).success).toBe(false);
+    expect(tableFormSchema.safeParse({ number: "1000", seats: "4" }).success).toBe(false);
+    expect(tableFormSchema.safeParse({ number: "5", seats: "31" }).success).toBe(false);
+  });
+});
+
+describe("stockDeltaSchema", () => {
+  it("acepta ajustes enteros distintos de 0 dentro del rango", () => {
+    expect(stockDeltaSchema.safeParse(10).success).toBe(true);
+    expect(stockDeltaSchema.safeParse(-1).success).toBe(true);
+    for (const bad of [0, 1.5, 1001, -1001]) expect(stockDeltaSchema.safeParse(bad).success).toBe(false);
+  });
+});

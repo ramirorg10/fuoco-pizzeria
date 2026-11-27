@@ -1,0 +1,338 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { ADMIN_ID, DEMO_TOKEN, MOZO_ID, OUTSIDER_ID, as, createDatabase, one, productId, type Db } from "./harness";
+
+type TableState = {
+  table: { number: number };
+  products: { id: string; name: string; available: boolean; priceCents: number; [key: string]: unknown }[];
+  session: null | {
+    status: string;
+    totalCents: number;
+    waiterCalled: boolean;
+    orders: { id: string; status: string; totalCents: number; items: { name: string; quantity: number }[] }[];
+  };
+};
+
+let db: Db;
+
+beforeEach(async () => {
+  db = await createDatabase();
+});
+
+async function state(token = DEMO_TOKEN) {
+  return as(db, "anon", async () =>
+    (await one<{ s: TableState | null }>(db, "select public.get_table_state($1) as s", [token])).s,
+  );
+}
+
+async function order(items: unknown, notes: string | null = null, token = DEMO_TOKEN) {
+  return as(db, "anon", async () =>
+    (
+      await one<{ r: { ok: boolean; error?: string; productName?: string; orderId?: string; totalCents?: number } }>(
+        db,
+        "select public.place_order($1, $2::jsonb, $3) as r",
+        [token, JSON.stringify(items), notes],
+      )
+    ).r,
+  );
+}
+
+async function rpc(who: "anon" | string, sql: string, params: unknown[] = []) {
+  return as(db, who, async () => (await one<{ r: unknown }>(db, `select ${sql} as r`, params)).r);
+}
+
+async function stock(name: string) {
+  return (await one<{ stock: number | null }>(db, "select stock from public.products where name = $1", [name])).stock;
+}
+
+describe("cliente anónimo: carta", () => {
+  it("devuelve la carta sin exponer el stock", async () => {
+    const s = await state();
+    expect(s?.table.number).toBe(1);
+    expect(s?.products).toHaveLength(14);
+    for (const product of s!.products) {
+      expect(product).not.toHaveProperty("stock");
+      expect(Object.keys(product).sort()).toEqual(
+        ["available", "category", "description", "id", "name", "priceCents"].sort(),
+      );
+    }
+    expect(s?.products.find((p) => p.name === "Rúcula y crudo")?.available).toBe(false);
+    expect(s?.products.find((p) => p.name === "Muzzarella")?.available).toBe(true);
+    expect(s?.session).toBeNull();
+  });
+
+  it.each(["", "abc", "F0CC0DE1A0E14B6F9A2C3D4E5F6A7B8C", "' or 1=1 --", "0".repeat(32)])(
+    "un token inválido o inexistente (%j) no devuelve nada",
+    async (token) => {
+      expect(await state(token)).toBeNull();
+    },
+  );
+
+  it("no ve productos desactivados ni mesas desactivadas", async () => {
+    await db.exec("update public.products set is_active = false where name = 'Muzzarella'");
+    expect((await state())?.products.some((p) => p.name === "Muzzarella")).toBe(false);
+    await db.exec("update public.dining_tables set is_active = false where number = 1");
+    expect(await state()).toBeNull();
+  });
+
+  it("no puede leer ninguna tabla directamente", async () => {
+    for (const table of ["products", "dining_tables", "orders", "order_items", "table_sessions", "waiter_calls", "staff"]) {
+      await expect(as(db, "anon", () => db.query(`select * from public.${table}`))).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("no puede ejecutar funciones del personal", async () => {
+    const id = await productId(db, "Muzzarella");
+    await expect(rpc("anon", "public.adjust_stock($1, 5)", [id])).rejects.toThrow(/permission denied/);
+    await expect(rpc("anon", "public.is_admin()")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("cliente anónimo: pedidos", () => {
+  it("crea el pedido, abre la mesa, descuenta stock y acumula el total", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    const agua = await productId(db, "Agua sin gas");
+
+    const first = await order([{ productId: muzza, quantity: 2 }, { productId: agua, quantity: 1 }], "  Sin aceitunas  ");
+    expect(first).toMatchObject({ ok: true, totalCents: 2 * 1200000 + 250000 });
+    expect(await stock("Muzzarella")).toBe(28);
+    expect(await stock("Agua sin gas")).toBeNull();
+
+    const second = await order([{ productId: muzza, quantity: 1 }]);
+    expect(second.ok).toBe(true);
+
+    const s = await state();
+    expect(s?.session?.status).toBe("open");
+    expect(s?.session?.orders).toHaveLength(2);
+    expect(s?.session?.orders[0].items).toEqual([
+      { name: "Agua sin gas", quantity: 1, unitPriceCents: 250000 },
+      { name: "Muzzarella", quantity: 2, unitPriceCents: 1200000 },
+    ]);
+    expect(s?.session?.totalCents).toBe(3 * 1200000 + 250000);
+    const notes = await one<{ notes: string }>(db, "select notes from public.orders where id = $1", [first.orderId]);
+    expect(notes.notes).toBe("Sin aceitunas");
+  });
+
+  it("agrupa líneas repetidas del mismo producto", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    const r = await order([{ productId: muzza, quantity: 1 }, { productId: muzza, quantity: 2 }]);
+    expect(r.ok).toBe(true);
+    expect(await stock("Muzzarella")).toBe(27);
+  });
+
+  it("rechaza productos agotados indicando cuál, sin revelar cuántos quedan", async () => {
+    const rucula = await productId(db, "Rúcula y crudo");
+    expect(await order([{ productId: rucula, quantity: 1 }])).toEqual({
+      ok: false,
+      error: "out_of_stock",
+      productName: "Rúcula y crudo",
+    });
+  });
+
+  it("si piden más de lo que hay no descuenta nada (todo o nada)", async () => {
+    await db.exec("update public.products set stock = 2 where name = 'Calabresa'");
+    const calabresa = await productId(db, "Calabresa");
+    const muzza = await productId(db, "Muzzarella");
+    const r = await order([{ productId: muzza, quantity: 1 }, { productId: calabresa, quantity: 3 }]);
+    expect(r).toMatchObject({ ok: false, error: "out_of_stock", productName: "Calabresa" });
+    expect(await stock("Calabresa")).toBe(2);
+    expect(await stock("Muzzarella")).toBe(30);
+    expect((await state())?.session).toBeNull();
+  });
+
+  it("al vender la última unidad el producto pasa a «sin stock»", async () => {
+    await db.exec("update public.products set stock = 1 where name = 'Fugazzeta'");
+    const fuga = await productId(db, "Fugazzeta");
+    expect((await order([{ productId: fuga, quantity: 1 }])).ok).toBe(true);
+    expect((await state())?.products.find((p) => p.name === "Fugazzeta")?.available).toBe(false);
+  });
+
+  it.each([
+    ["vacío", []],
+    ["no es lista", { productId: "x" }],
+    ["cantidad 0", [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 0 }]],
+    ["cantidad 21", [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 21 }]],
+    ["cantidad decimal", [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 1.5 }]],
+    ["cantidad texto", [{ productId: "00000000-0000-4000-8000-000000000001", quantity: "2" }]],
+    ["id no uuid", [{ productId: "pizza", quantity: 1 }]],
+    ["31 líneas", Array.from({ length: 31 }, () => ({ productId: "00000000-0000-4000-8000-000000000001", quantity: 1 }))],
+  ])("rechaza un pedido inválido: %s", async (_label, items) => {
+    expect(await order(items)).toMatchObject({ ok: false, error: "invalid_items" });
+  });
+
+  it("rechaza la suma de líneas repetidas por encima de 20", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    const r = await order([{ productId: muzza, quantity: 15 }, { productId: muzza, quantity: 10 }]);
+    expect(r).toMatchObject({ ok: false, error: "invalid_items" });
+  });
+
+  it("rechaza notas de más de 280 caracteres", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    expect(await order([{ productId: muzza, quantity: 1 }], "x".repeat(281))).toMatchObject({ error: "invalid_items" });
+  });
+
+  it("rechaza productos inexistentes o desactivados", async () => {
+    expect(await order([{ productId: "00000000-0000-4000-8000-000000000001", quantity: 1 }])).toMatchObject({
+      ok: false,
+      error: "unavailable",
+    });
+    await db.exec("update public.products set is_active = false where name = 'Margherita'");
+    const marg = await productId(db, "Margherita");
+    expect(await order([{ productId: marg, quantity: 1 }])).toMatchObject({ error: "unavailable", productName: "Margherita" });
+  });
+
+  it("rechaza tokens inválidos", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    expect(await order([{ productId: muzza, quantity: 1 }], null, "1".repeat(32))).toEqual({ ok: false, error: "invalid_table" });
+  });
+});
+
+describe("cliente anónimo: mozo y cuenta", () => {
+  it("llamar al mozo es idempotente mientras no lo atienden", async () => {
+    expect(await rpc("anon", "public.call_waiter($1)", [DEMO_TOKEN])).toBe("ok");
+    expect(await rpc("anon", "public.call_waiter($1)", [DEMO_TOKEN])).toBe("already_called");
+    expect((await state())?.session?.waiterCalled).toBe(true);
+
+    const call = await one<{ id: string }>(db, "select id from public.waiter_calls");
+    await rpc(MOZO_ID, "public.attend_call($1)", [call.id]);
+    expect((await state())?.session?.waiterCalled).toBe(false);
+    expect(await rpc("anon", "public.call_waiter($1)", [DEMO_TOKEN])).toBe("ok");
+  });
+
+  it("no se puede pedir la cuenta sin consumo", async () => {
+    expect(await rpc("anon", "public.request_bill($1)", [DEMO_TOKEN])).toBe("nothing_to_pay");
+  });
+
+  it("pedir la cuenta bloquea nuevos pedidos y avisa al personal", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    await order([{ productId: muzza, quantity: 1 }]);
+    expect(await rpc("anon", "public.request_bill($1)", [DEMO_TOKEN])).toBe("ok");
+    expect(await rpc("anon", "public.request_bill($1)", [DEMO_TOKEN])).toBe("already_requested");
+    expect((await state())?.session?.status).toBe("bill_requested");
+    expect(await order([{ productId: muzza, quantity: 1 }])).toEqual({ ok: false, error: "bill_requested" });
+
+    const calls = await db.query<{ kind: string }>("select kind from public.waiter_calls where attended_at is null");
+    expect(calls.rows).toEqual([{ kind: "bill" }]);
+  });
+});
+
+describe("personal", () => {
+  async function placeAndGetOrder() {
+    const muzza = await productId(db, "Muzzarella");
+    const r = await order([{ productId: muzza, quantity: 3 }]);
+    return r.orderId!;
+  }
+
+  it("el mozo avanza el pedido por los estados válidos", async () => {
+    const id = await placeAndGetOrder();
+    await rpc(MOZO_ID, "public.set_order_status($1, 'preparing')", [id]);
+    await rpc(MOZO_ID, "public.set_order_status($1, 'delivered')", [id]);
+    expect((await state())?.session?.orders[0].status).toBe("delivered");
+  });
+
+  it.each([
+    ["received", "delivered"],
+    ["received", "received"],
+  ])("rechaza la transición %s → %s", async (_from, to) => {
+    const id = await placeAndGetOrder();
+    await expect(rpc(MOZO_ID, `public.set_order_status($1, '${to}')`, [id])).rejects.toThrow(/Transición no permitida/);
+  });
+
+  it("no se puede cancelar un pedido entregado", async () => {
+    const id = await placeAndGetOrder();
+    await rpc(MOZO_ID, "public.set_order_status($1, 'preparing')", [id]);
+    await rpc(MOZO_ID, "public.set_order_status($1, 'delivered')", [id]);
+    await expect(rpc(MOZO_ID, "public.set_order_status($1, 'cancelled')", [id])).rejects.toThrow(/Transición/);
+  });
+
+  it("cancelar devuelve el stock y descuenta el pedido del total", async () => {
+    const id = await placeAndGetOrder();
+    expect(await stock("Muzzarella")).toBe(27);
+    await rpc(MOZO_ID, "public.set_order_status($1, 'cancelled')", [id]);
+    expect(await stock("Muzzarella")).toBe(30);
+    expect((await state())?.session?.totalCents).toBe(0);
+  });
+
+  it("un usuario autenticado que no es personal no puede hacer nada", async () => {
+    const id = await placeAndGetOrder();
+    await expect(rpc(OUTSIDER_ID, "public.set_order_status($1, 'preparing')", [id])).rejects.toThrow(/No autorizado/);
+    const visible = await as(db, OUTSIDER_ID, () => db.query("select * from public.orders"));
+    expect(visible.rows).toHaveLength(0);
+    const products = await as(db, OUTSIDER_ID, () => db.query("select * from public.products"));
+    expect(products.rows).toHaveLength(0);
+  });
+
+  it("cobrar exige pedidos entregados o cancelados y libera la mesa", async () => {
+    const id = await placeAndGetOrder();
+    await rpc("anon", "public.request_bill($1)", [DEMO_TOKEN]);
+    const session = await one<{ id: string }>(db, "select id from public.table_sessions");
+
+    await expect(rpc(MOZO_ID, "public.close_session($1)", [session.id])).rejects.toThrow(/sin entregar/);
+
+    await rpc(MOZO_ID, "public.set_order_status($1, 'preparing')", [id]);
+    await rpc(MOZO_ID, "public.set_order_status($1, 'delivered')", [id]);
+    await rpc(MOZO_ID, "public.close_session($1)", [session.id]);
+
+    expect((await state())?.session).toBeNull();
+    const pending = await one<{ n: number }>(db, "select count(*)::int n from public.waiter_calls where attended_at is null");
+    expect(pending.n).toBe(0);
+    await expect(rpc(MOZO_ID, "public.close_session($1)", [session.id])).rejects.toThrow(/no tiene una cuenta abierta/);
+
+    // La mesa puede volver a pedir y empieza de cero.
+    const muzza = await productId(db, "Muzzarella");
+    await order([{ productId: muzza, quantity: 1 }]);
+    expect((await state())?.session?.totalCents).toBe(1200000);
+  });
+});
+
+describe("administración", () => {
+  it("solo admin ajusta stock, sin bajar de 0", async () => {
+    const id = await productId(db, "Calabresa");
+    expect(await rpc(ADMIN_ID, "public.adjust_stock($1, 5)", [id])).toBe(17);
+    expect(await rpc(ADMIN_ID, "public.adjust_stock($1, -100)", [id])).toBe(0);
+    await expect(rpc(ADMIN_ID, "public.adjust_stock($1, 0)", [id])).rejects.toThrow(/Ajuste no válido/);
+    await expect(rpc(MOZO_ID, "public.adjust_stock($1, 5)", [id])).rejects.toThrow(/No autorizado/);
+  });
+
+  it("admin edita la carta; el mozo no", async () => {
+    await as(db, ADMIN_ID, () => db.query("update public.products set stock = 50 where name = 'Napolitana'"));
+    expect(await stock("Napolitana")).toBe(50);
+    const result = await as(db, MOZO_ID, () => db.query("update public.products set stock = 0 where name = 'Napolitana'"));
+    expect(result.affectedRows).toBe(0);
+    expect(await stock("Napolitana")).toBe(50);
+  });
+
+  it("nadie cambia el token de una mesa por update directo", async () => {
+    await expect(
+      as(db, ADMIN_ID, () => db.query("update public.dining_tables set token = repeat('a', 32) where number = 1")),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("regenerar el QR invalida el anterior", async () => {
+    const table = await one<{ id: string }>(db, "select id from public.dining_tables where number = 1");
+    const fresh = (await rpc(ADMIN_ID, "public.rotate_table_token($1)", [table.id])) as string;
+    expect(fresh).toMatch(/^[0-9a-f]{32}$/);
+    expect(await state()).toBeNull();
+    expect((await state(fresh))?.table.number).toBe(1);
+    await expect(rpc(MOZO_ID, "public.rotate_table_token($1)", [table.id])).rejects.toThrow(/No autorizado/);
+  });
+});
+
+describe("tiempo real", () => {
+  it("un pedido avisa a la mesa y al personal; el stock avisa a la carta", async () => {
+    await db.exec("truncate realtime.sent");
+    const muzza = await productId(db, "Muzzarella");
+    await order([{ productId: muzza, quantity: 1 }]);
+    const topics = (await db.query<{ topic: string }>("select distinct topic from realtime.sent")).rows.map((r) => r.topic);
+    expect(topics).toEqual(expect.arrayContaining([`table:${DEMO_TOKEN}`, "staff", "menu"]));
+  });
+
+  it("si Realtime falla, la escritura sigue funcionando", async () => {
+    await db.exec(
+      "create or replace function realtime.send(payload jsonb, event text, topic text, private boolean) returns void language plpgsql as $$ begin raise exception 'caído'; end $$;",
+    );
+    const muzza = await productId(db, "Muzzarella");
+    expect((await order([{ productId: muzza, quantity: 1 }])).ok).toBe(true);
+  });
+});

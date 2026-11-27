@@ -1,0 +1,143 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+
+import { FieldError } from "@/components/field-error";
+import { FormMessage } from "@/components/form-message";
+import { SubmitButton } from "@/components/submit-button";
+import { INITIAL_FORM_STATE, type FormState } from "@/lib/forms";
+
+export type ProductFormDefaults = {
+  name: string;
+  description: string;
+  category: "pizza" | "bebida";
+  price: string;
+  stock: string;
+  position: string;
+  is_active: boolean;
+};
+
+type Props = {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  defaults: ProductFormDefaults;
+  submitLabel: string;
+};
+
+export function ProductForm({ action, defaults, submitLabel }: Props) {
+  const [state, formAction] = useActionState(action, INITIAL_FORM_STATE);
+  const errors = state.fieldErrors ?? {};
+  const value = (field: Exclude<keyof ProductFormDefaults, "is_active">) => state.values?.[field] ?? defaults[field];
+
+  const describedBy = (field: string, hint?: string) =>
+    [errors[field] ? `${field}-error` : null, hint].filter(Boolean).join(" ") || undefined;
+
+  return (
+    // key: al volver con errores, React resetea el form; rehidratamos con los valores enviados.
+    <form action={formAction} className="card space-y-5 p-6" noValidate key={JSON.stringify(state.values ?? {})}>
+      <FormMessage state={state} />
+
+      <div>
+        <label htmlFor="name" className="label">
+          Nombre
+        </label>
+        <input id="name" name="name" className="input" maxLength={80} defaultValue={value("name")} aria-invalid={Boolean(errors.name)} aria-describedby={describedBy("name")} />
+        <FieldError id="name-error" message={errors.name} />
+      </div>
+
+      <div>
+        <label htmlFor="description" className="label">
+          Descripción
+        </label>
+        <textarea
+          id="description"
+          name="description"
+          className="input min-h-20"
+          maxLength={240}
+          defaultValue={value("description")}
+          aria-invalid={Boolean(errors.description)}
+          aria-describedby={describedBy("description")}
+        />
+        <FieldError id="description-error" message={errors.description} />
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor="category" className="label">
+            Categoría
+          </label>
+          <select id="category" name="category" className="input" defaultValue={value("category")} aria-invalid={Boolean(errors.category)} aria-describedby={describedBy("category")}>
+            <option value="pizza">Pizza</option>
+            <option value="bebida">Bebida</option>
+          </select>
+          <FieldError id="category-error" message={errors.category} />
+        </div>
+
+        <div>
+          <label htmlFor="price" className="label">
+            Precio (ARS)
+          </label>
+          <input
+            id="price"
+            name="price"
+            className="input"
+            inputMode="decimal"
+            placeholder="12.500"
+            defaultValue={value("price")}
+            aria-invalid={Boolean(errors.price)}
+            aria-describedby={describedBy("price")}
+          />
+          <FieldError id="price-error" message={errors.price} />
+        </div>
+
+        <div>
+          <label htmlFor="stock" className="label">
+            Stock
+          </label>
+          <input
+            id="stock"
+            name="stock"
+            className="input"
+            inputMode="numeric"
+            placeholder="Vacío = sin control"
+            defaultValue={value("stock")}
+            aria-invalid={Boolean(errors.stock)}
+            aria-describedby={describedBy("stock", "stock-hint")}
+          />
+          <p id="stock-hint" className="mt-1 text-xs text-muted">
+            Dejalo vacío para no controlar stock (por ejemplo, bebidas). En 0 se muestra «Sin stock».
+          </p>
+          <FieldError id="stock-error" message={errors.stock} />
+        </div>
+
+        <div>
+          <label htmlFor="position" className="label">
+            Orden en la carta
+          </label>
+          <input
+            id="position"
+            name="position"
+            className="input"
+            inputMode="numeric"
+            defaultValue={value("position")}
+            aria-invalid={Boolean(errors.position)}
+            aria-describedby={describedBy("position")}
+          />
+          <FieldError id="position-error" message={errors.position} />
+        </div>
+      </div>
+
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="is_active" defaultChecked={state.values ? state.values.is_active === "on" : defaults.is_active} className="h-4 w-4 accent-[var(--accent)]" />
+        <span className="text-sm font-medium">Visible en la carta</span>
+      </label>
+
+      <div className="flex gap-3">
+        <SubmitButton pendingLabel="Guardando…">{submitLabel}</SubmitButton>
+        <Link href="/panel/carta" className="btn-secondary">
+          Cancelar
+        </Link>
+      </div>
+    </form>
+  );
+}

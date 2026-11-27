@@ -1,0 +1,168 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TableApp, type TableActions } from "@/components/table/table-app";
+import type { TableState } from "@/lib/menu/types";
+
+vi.mock("@/lib/realtime/use-live-updates", () => ({ useLiveUpdates: vi.fn() }));
+
+const TOKEN = "f0cc0de1a0e14b6f9a2c3d4e5f6a7b8c";
+const MUZZA = "11111111-1111-4111-8111-111111111111";
+const RUCULA = "22222222-2222-4222-8222-222222222222";
+const AGUA = "33333333-3333-4333-8333-333333333333";
+
+const baseState: TableState = {
+  table: { number: 4 },
+  products: [
+    { id: MUZZA, name: "Muzzarella", description: "Clásica", category: "pizza", priceCents: 1200000, available: true },
+    { id: RUCULA, name: "Rúcula y crudo", description: "", category: "pizza", priceCents: 1800000, available: false },
+    { id: AGUA, name: "Agua sin gas", description: "", category: "bebida", priceCents: 250000, available: true },
+  ],
+  session: null,
+};
+
+const withOrder: TableState = {
+  ...baseState,
+  session: {
+    status: "open",
+    totalCents: 2400000,
+    waiterCalled: false,
+    orders: [
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        status: "received",
+        createdAt: "2026-11-27T21:00:00Z",
+        totalCents: 2400000,
+        notes: "Sin aceitunas",
+        items: [{ name: "Muzzarella", quantity: 2, unitPriceCents: 1200000 }],
+      },
+    ],
+  },
+};
+
+function fakeActions(overrides: Partial<TableActions> = {}): TableActions {
+  return {
+    placeOrder: vi.fn(async () => ({ ok: true, message: "¡Pedido enviado a la cocina!", state: withOrder })),
+    callWaiter: vi.fn(async () => ({
+      ok: true,
+      message: "Listo, el mozo ya viene.",
+      state: { ...withOrder, session: { ...withOrder.session!, waiterCalled: true } },
+    })),
+    requestBill: vi.fn(async () => ({
+      ok: true,
+      message: "Pedimos tu cuenta. El mozo te la acerca enseguida.",
+      state: { ...withOrder, session: { ...withOrder.session!, status: "bill_requested" as const } },
+    })),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn());
+});
+
+describe("TableApp", () => {
+  it("muestra la carta y marca «Sin stock» sin botón para pedir", () => {
+    render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
+
+    expect(screen.getByRole("heading", { name: "Mesa 4" })).toBeInTheDocument();
+    const rucula = screen.getByRole("listitem", { name: "Rúcula y crudo" });
+    expect(within(rucula).getByText("Sin stock")).toBeInTheDocument();
+    expect(within(rucula).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(/unidades|quedan/i)).not.toBeInTheDocument();
+  });
+
+  it("arma el pedido, lo envía con las notas y pasa a «Mi mesa» con el total", async () => {
+    const actions = fakeActions();
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
+    await user.click(screen.getAllByRole("button", { name: "Sumar Muzzarella" })[0]);
+    expect(screen.getByRole("link", { name: /Ver pedido \(2 productos\)/ })).toHaveTextContent("$ 24.000");
+
+    await user.type(screen.getByLabelText(/Aclaraciones para la cocina/), "Sin aceitunas");
+    await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+
+    expect(actions.placeOrder).toHaveBeenCalledWith({
+      token: TOKEN,
+      items: [{ productId: MUZZA, quantity: 2 }],
+      notes: "Sin aceitunas",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("¡Pedido enviado a la cocina!");
+    expect(screen.getByTestId("table-total")).toHaveTextContent("$ 24.000");
+    expect(screen.getByText("Recibido")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar pedido" })).not.toBeInTheDocument();
+  });
+
+  it("si un producto se agota al pedir, avisa y lo saca del carrito", async () => {
+    const agotado: TableState = {
+      ...baseState,
+      products: baseState.products.map((p) => (p.id === MUZZA ? { ...p, available: false } : p)),
+    };
+    const actions = fakeActions({
+      placeOrder: vi.fn(async () => ({ ok: false, message: "Nos quedamos sin Muzzarella.", state: agotado })),
+    });
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
+    await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Muzzarella/);
+    expect(screen.queryByRole("button", { name: "Enviar pedido" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Muzzarella" })).getByText("Sin stock")).toBeInTheDocument();
+  });
+
+  it("llama al mozo y pide la cuenta con confirmación", async () => {
+    const actions = fakeActions();
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
+
+    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    await user.click(screen.getByRole("button", { name: /Llamar al mozo/ }));
+    expect(actions.callWaiter).toHaveBeenCalledWith(TOKEN);
+    expect(await screen.findByRole("button", { name: /Mozo en camino/ })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /Pedir la cuenta/ }));
+    expect(screen.getByText(/Después no vas a poder sumar pedidos/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sí, pedir la cuenta" }));
+
+    expect(actions.requestBill).toHaveBeenCalledWith(TOKEN);
+    expect(await screen.findByText("Cuenta pedida: el mozo te la acerca enseguida.")).toBeInTheDocument();
+
+    // Con la cuenta pedida la carta queda solo para mirar.
+    await user.click(screen.getByRole("tab", { name: "Pizzas" }));
+    expect(screen.queryByRole("button", { name: "Agregar Muzzarella" })).not.toBeInTheDocument();
+  });
+
+  it("no deja pedir la cuenta sin consumos", async () => {
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
+    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    expect(screen.getByRole("button", { name: /Pedir la cuenta/ })).toBeDisabled();
+    expect(screen.getByText(/Todavía no hicieron pedidos/)).toBeInTheDocument();
+  });
+
+  it("si el QR deja de ser válido muestra una pantalla clara", async () => {
+    const actions = fakeActions({
+      callWaiter: vi.fn(async () => ({ ok: false, message: "Este QR ya no es válido.", state: null, invalidTable: true })),
+    });
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
+    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    await user.click(screen.getByRole("button", { name: /Llamar al mozo/ }));
+    expect(await screen.findByRole("heading", { name: "Este QR ya no es válido" })).toBeInTheDocument();
+  });
+
+  it("si se corta la conexión muestra un error y no pierde el carrito", async () => {
+    const actions = fakeActions({ placeOrder: vi.fn(async () => Promise.reject(new Error("offline"))) });
+    const user = userEvent.setup();
+    render(<TableApp token={TOKEN} initialState={baseState} actions={actions} />);
+    await user.click(screen.getByRole("button", { name: "Agregar Muzzarella" }));
+    await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/conexión/);
+    expect(screen.getByRole("button", { name: "Enviar pedido" })).toBeEnabled();
+  });
+});
