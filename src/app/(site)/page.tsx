@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { getOptionalEnv } from "@/lib/env";
 import { SITE } from "@/lib/site";
 
 const STEPS = [
@@ -10,8 +11,8 @@ const STEPS = [
 ];
 
 function demoTableHref() {
-  const token = process.env.DEMO_TABLE_TOKEN;
-  return token && /^[0-9a-f]{32}$/.test(token) ? `/mesa/${token}` : null;
+  const token = getOptionalEnv().DEMO_TABLE_TOKEN;
+  return token ? `/mesa/${token}` : null;
 }
 
 export default function HomePage() {

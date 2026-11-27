@@ -120,7 +120,7 @@ describe("TableApp", () => {
     const user = userEvent.setup();
     render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
 
-    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    await user.click(screen.getByRole("button", { name: /Mi mesa/ }));
     await user.click(screen.getByRole("button", { name: /Llamar al mozo/ }));
     expect(actions.callWaiter).toHaveBeenCalledWith(TOKEN);
     expect(await screen.findByRole("button", { name: /Mozo en camino/ })).toBeDisabled();
@@ -133,14 +133,14 @@ describe("TableApp", () => {
     expect(await screen.findByText("Cuenta pedida: el mozo te la acerca enseguida.")).toBeInTheDocument();
 
     // Con la cuenta pedida la carta queda solo para mirar.
-    await user.click(screen.getByRole("tab", { name: "Pizzas" }));
+    await user.click(screen.getByRole("button", { name: "Pizzas" }));
     expect(screen.queryByRole("button", { name: "Agregar Muzzarella" })).not.toBeInTheDocument();
   });
 
   it("no deja pedir la cuenta sin consumos", async () => {
     const user = userEvent.setup();
     render(<TableApp token={TOKEN} initialState={baseState} actions={fakeActions()} />);
-    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    await user.click(screen.getByRole("button", { name: /Mi mesa/ }));
     expect(screen.getByRole("button", { name: /Pedir la cuenta/ })).toBeDisabled();
     expect(screen.getByText(/Todavía no hicieron pedidos/)).toBeInTheDocument();
   });
@@ -151,7 +151,7 @@ describe("TableApp", () => {
     });
     const user = userEvent.setup();
     render(<TableApp token={TOKEN} initialState={withOrder} actions={actions} />);
-    await user.click(screen.getByRole("tab", { name: /Mi mesa/ }));
+    await user.click(screen.getByRole("button", { name: /Mi mesa/ }));
     await user.click(screen.getByRole("button", { name: /Llamar al mozo/ }));
     expect(await screen.findByRole("heading", { name: "Este QR ya no es válido" })).toBeInTheDocument();
   });

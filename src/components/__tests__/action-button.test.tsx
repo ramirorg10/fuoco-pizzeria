@@ -25,8 +25,14 @@ describe("ActionButton", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.getByText("¿Cancelar el pedido?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "No" }));
     expect(action).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     await userEvent.click(screen.getByRole("button", { name: "Sí" }));

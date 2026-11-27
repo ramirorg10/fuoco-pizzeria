@@ -1,0 +1,52 @@
+# Registro del equipo de agentes
+
+Cada vuelta del ciclo **Develop → Testing → (FALLA → Develop) → PASA**, como indica `CLAUDE.md`.
+Los IDs `D-XX` son las DIRECTRICES de `.claude/agents/testing.md`.
+
+## Tarea 1 · Primera versión completa de la app
+
+**Criterios:** pedidos por QR sin cuenta, stock oculto al cliente y venta atómica, panel del
+personal con roles mozo y admin, carta, stock y mesas para admin, RLS y funciones SQL, tiempo real
+con polling de respaldo, sin claves en el repo y CI.
+
+### Vuelta 1 · Develop
+Entrega: esquema y migración (`20261127000000_fuoco.sql`), pantalla de la mesa, panel del salón,
+carta y stock, mesas con QR, login, CI, 137 tests.
+
+### Vuelta 1 · Testing → **FALLA**
+Comprobaciones: lint ✅ · typecheck ✅ · test ✅ (137) · build ✅
+
+| ID | Fallo |
+| --- | --- |
+| D-06 | `broadcast()` y `notify_change()` se crearon después del `revoke` global y quedaban ejecutables por `anon`. Cualquiera podía forzar avisos de tiempo real vía `/rest/v1/rpc/broadcast`. |
+| D-04 | `/panel` dependía del layout para comprobar la sesión. Next 16 no garantiza que el layout se vuelva a renderizar al navegar. |
+| D-03 | `DEMO_TABLE_TOKEN` y `NEXT_PUBLIC_SITE_URL` se leían directamente de `process.env`, sin validar. `NEXT_PUBLIC_SUPABASE_ANON_KEY` no estaba documentada. |
+| D-07 | `loginSchema` no limitaba la longitud del email ni de la contraseña. |
+| D-15 | `centsToInput` no tenía tests. |
+| D-16 | `ProductForm` y `TableForm` no tenían tests de interacción. |
+
+Sugerencias aceptadas:
+- Los botones −1/+1 convertían un producto «sin control» en «Sin stock».
+- Se podía deshabilitar una mesa con la cuenta abierta.
+- El mozo podía leer los tokens de los QR.
+- Claves de lista por nombre.
+- Tono mixto entre tuteo y voseo.
+- Foco en las confirmaciones.
+- Patrón ARIA de pestañas incompleto.
+- `$ 12.500,5` en lugar de `$ 12.500,50`.
+- Número de mesa duplicado mostrado como error general.
+- Validación booleana en las acciones.
+
+### Vuelta 2 · Develop
+- Migración nueva `20261127010000_hardening.sql` (D-14: no se edita la ya aplicada):
+  - `revoke` de `broadcast` y `notify_change`, y `alter default privileges` para que ninguna función futura sea ejecutable por defecto.
+  - `adjust_stock` rechaza productos sin control.
+  - Trigger que impide deshabilitar una mesa con la cuenta abierta.
+  - El token del QR solo es visible para admin, a través de `table_tokens()`.
+  - Tests nuevos, entre ellos uno que comprueba que `anon` solo puede ejecutar las 4 funciones previstas.
+- `requireStaff`/`requireAdmin` en la página y en la capa de datos (`src/lib/staff/queries.ts`).
+- Variables opcionales validadas con Zod en `src/lib/env.ts`.
+- Límites en el login.
+- `centsToInput` movida a `money.ts`, con tests de ida y vuelta.
+- Tests de `ProductForm` y `TableForm`.
+- Todas las sugerencias anteriores aplicadas.

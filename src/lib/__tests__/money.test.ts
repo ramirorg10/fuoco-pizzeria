@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatPrice, parsePriceToCents } from "@/lib/money";
+import { centsToInput, formatPrice, parsePriceToCents } from "@/lib/money";
 
 describe("formatPrice", () => {
   it("formatea pesos argentinos sin decimales innecesarios", () => {
@@ -9,7 +9,26 @@ describe("formatPrice", () => {
   });
 
   it("muestra centavos cuando los hay", () => {
-    expect(formatPrice(1250050)).toBe("$ 12.500,5");
+    expect(formatPrice(1250050)).toBe("$ 12.500,50");
+    expect(formatPrice(1)).toBe("$ 0,01");
+  });
+});
+
+describe("centsToInput", () => {
+  it.each([
+    [1250000, "12500"],
+    [1250050, "12500,50"],
+    [1250005, "12500,05"],
+    [1, "0,01"],
+    [100, "1"],
+  ])("%i → %s", (cents, text) => {
+    expect(centsToInput(cents)).toBe(text);
+  });
+
+  it("es la inversa de parsePriceToCents", () => {
+    for (const cents of [1, 99, 100, 101, 1250000, 1250050, 99999999, 100000000]) {
+      expect(parsePriceToCents(centsToInput(cents))).toBe(cents);
+    }
   });
 });
 

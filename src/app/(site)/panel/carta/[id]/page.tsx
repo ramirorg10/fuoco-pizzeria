@@ -3,18 +3,12 @@ import { notFound } from "next/navigation";
 
 import { ProductForm } from "@/components/panel/product-form";
 import { uuidSchema } from "@/lib/menu/product-schema";
+import { centsToInput } from "@/lib/money";
 import { getProduct } from "@/lib/staff/queries";
 import { requireAdmin } from "@/lib/staff/session";
 import { updateProduct } from "../../actions";
 
 export const metadata: Metadata = { title: "Editar producto" };
-
-/** 1250000 centavos → "12500" (o "12500,50"), en el formato que acepta el formulario. */
-function centsToInput(cents: number) {
-  const pesos = Math.floor(cents / 100);
-  const rest = cents % 100;
-  return rest === 0 ? String(pesos) : `${pesos},${String(rest).padStart(2, "0")}`;
-}
 
 export default async function EditProductPage({ params }: PageProps<"/panel/carta/[id]">) {
   await requireAdmin();

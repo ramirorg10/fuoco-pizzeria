@@ -1,31 +1,52 @@
 import { z } from "zod";
 
-const envSchema = z.object({
+const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url({ message: "NEXT_PUBLIC_SUPABASE_URL debe ser una URL válida" }),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
     .string()
     .min(20, { message: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY falta o es demasiado corta" }),
 });
 
-export type PublicEnv = z.infer<typeof envSchema>;
+const optionalEnvSchema = z.object({
+  DEMO_TABLE_TOKEN: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/)
+    .optional()
+    .catch(undefined),
+  NEXT_PUBLIC_SITE_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((url) => url.replace(/\/+$/, ""))
+    .optional()
+    .catch(undefined),
+});
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>;
+export type OptionalEnv = z.infer<typeof optionalEnvSchema>;
 
 /**
- * Valida las variables públicas de Supabase. Las variables NEXT_PUBLIC_* se
- * leen de forma literal para que Next.js pueda incrustarlas en el build.
- * Acepta la clave antigua `ANON_KEY` como alternativa.
+ * Variables obligatorias de Supabase. Las NEXT_PUBLIC_* se leen de forma literal
+ * para que Next.js pueda incrustarlas en el build del cliente.
+ * Acepta la clave antigua NEXT_PUBLIC_SUPABASE_ANON_KEY como alternativa.
  */
 export function getPublicEnv(): PublicEnv {
-  const parsed = envSchema.safeParse({
+  const parsed = publicEnvSchema.safeParse({
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   });
 
   if (!parsed.success) {
     const detail = parsed.error.issues.map((issue) => issue.message).join("; ");
-    throw new Error(`Configuración de Supabase incompleta: ${detail}. Revisa .env.example.`);
+    throw new Error(`Configuración de Supabase incompleta: ${detail}. Revisá .env.example.`);
   }
 
   return parsed.data;
+}
+
+/** Variables opcionales: si tienen un formato inválido se ignoran (y se usa el comportamiento por defecto). */
+export function getOptionalEnv(): OptionalEnv {
+  return optionalEnvSchema.parse({
+    DEMO_TABLE_TOKEN: process.env.DEMO_TABLE_TOKEN || undefined,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || undefined,
+  });
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { zodFieldErrors } from "@/lib/auth/schema";
 import type { FormState } from "@/lib/forms";
@@ -22,13 +23,14 @@ function dbError(scope: string, error: { code?: string; message: string }): Acti
     "Hay pedidos sin entregar": "Hay pedidos sin entregar: entregalos o cancelalos antes de cobrar.",
     "La mesa no tiene una cuenta abierta": "La mesa ya estaba libre.",
     "La mesa ya está cerrada": "La mesa ya se cobró.",
+    "Producto sin control de stock": "Este producto no lleva control de stock. Editalo para asignarle una cantidad.",
+    "La mesa tiene la cuenta abierta": "La mesa tiene la cuenta abierta: cobrala antes de deshabilitarla.",
   };
   const match = Object.keys(known).find((key) => error.message.includes(key));
   if (match) return { ok: false, message: known[match] };
   if (error.message.includes("Transición no permitida")) {
     return { ok: false, message: "Ese pedido ya cambió de estado. Actualizamos la pantalla." };
   }
-  if (error.code === "23505") return { ok: false, message: "Ya existe una mesa con ese número." };
   return { ok: false, message: GENERIC_ERROR };
 }
 
@@ -88,7 +90,9 @@ export async function adjustStock(productId: string, delta: number): Promise<Act
 
 export async function setProductActive(productId: string, active: boolean): Promise<ActionResult> {
   await requireAdmin();
-  if (!uuidSchema.safeParse(productId).success) return { ok: false, message: "Producto no válido." };
+  if (!uuidSchema.safeParse(productId).success || !z.boolean().safeParse(active).success) {
+    return { ok: false, message: "Producto no válido." };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.from("products").update({ is_active: active }).eq("id", productId).select("id");
   if (error) return dbError("setProductActive", error);
@@ -144,6 +148,9 @@ export async function createTable(_prev: FormState, formData: FormData): Promise
     .from("dining_tables")
     .insert({ number: parsed.data.number, seats: parsed.data.seats });
   if (error) {
+    if (error.code === "23505") {
+      return { status: "error", fieldErrors: { number: `Ya existe la mesa ${parsed.data.number}.` }, values: raw };
+    }
     const failure = dbError("createTable", error);
     return { status: "error", message: failure.message, values: raw };
   }
@@ -163,7 +170,9 @@ export async function rotateTableToken(tableId: string): Promise<ActionResult> {
 
 export async function setTableActive(tableId: string, active: boolean): Promise<ActionResult> {
   await requireAdmin();
-  if (!uuidSchema.safeParse(tableId).success) return { ok: false, message: "Mesa no válida." };
+  if (!uuidSchema.safeParse(tableId).success || !z.boolean().safeParse(active).success) {
+    return { ok: false, message: "Mesa no válida." };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.from("dining_tables").update({ is_active: active }).eq("id", tableId).select("id");
   if (error) return dbError("setTableActive", error);

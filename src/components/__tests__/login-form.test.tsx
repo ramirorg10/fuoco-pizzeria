@@ -8,7 +8,7 @@ import type { FormState } from "@/lib/forms";
 describe("LoginForm", () => {
   it("muestra el error de la acción, conserva el email y envía el destino", async () => {
     const action = vi.fn(
-      async (): Promise<FormState> => ({
+      async (_state: FormState, _formData: FormData): Promise<FormState> => ({
         status: "error",
         message: "Email o contraseña incorrectos.",
         values: { email: "admin@fuoco.demo" },
@@ -22,7 +22,7 @@ describe("LoginForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Email o contraseña incorrectos.");
     expect(screen.getByLabelText("Email")).toHaveValue("admin@fuoco.demo");
-    const [, formData] = action.mock.calls[0] as unknown as [FormState, FormData];
+    const formData = action.mock.calls[0][1];
     expect(formData.get("next")).toBe("/panel/carta");
     expect(formData.get("password")).toBe("mala");
   });

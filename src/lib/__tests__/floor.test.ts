@@ -18,7 +18,7 @@ const order = (id: string, session_id: string, table_id: string, status: "receiv
   total_cents,
   created_at,
   notes: null,
-  order_items: [{ product_name: "Muzzarella", quantity: 1 }],
+  order_items: [{ id: `${id}-1`, product_name: "Muzzarella", quantity: 1 }],
 });
 
 describe("buildFloor", () => {
@@ -58,6 +58,11 @@ describe("buildFloor", () => {
 
   it("resume el salón", () => {
     expect(floor.stats).toEqual({ occupied: 3, free: 0, openOrders: 2, pendingCalls: 2, openTotalCents: 6000 });
+  });
+
+  it("una mesa deshabilitada con la cuenta abierta sigue en el salón", () => {
+    const floor2 = buildFloor({ tables: [t("x", 5, false)], sessions: [session("sx", "x")], orders: [], calls: [] });
+    expect(floor2.tables.map((x) => x.number)).toEqual([5]);
   });
 
   it("una mesa sin sesión está libre", () => {

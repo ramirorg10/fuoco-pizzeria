@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { PGlite } from "@electric-sql/pglite";
@@ -41,7 +41,10 @@ let template: Promise<File | Blob> | null = null;
 async function buildTemplate() {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
-  await db.exec(readFileSync(join(root, "supabase/migrations/20261127000000_fuoco.sql"), "utf8"));
+  const migrations = join(root, "supabase/migrations");
+  for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(join(migrations, file), "utf8"));
+  }
   await db.exec(readFileSync(join(root, "supabase/seed.sql"), "utf8"));
   await db.exec(`
     insert into auth.users (id, email) values

@@ -2,13 +2,15 @@ import "server-only";
 
 import { headers } from "next/headers";
 
+import { getOptionalEnv } from "@/lib/env";
+
 /**
  * URL pública de la app para generar los QR. Usa NEXT_PUBLIC_SITE_URL si está
  * definida (recomendado en producción) y si no, la cabecera Host de la petición.
  */
 export async function getSiteUrl(): Promise<string> {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL;
-  if (configured && /^https?:\/\/[^/]+/.test(configured)) return configured.replace(/\/+$/, "");
+  const configured = getOptionalEnv().NEXT_PUBLIC_SITE_URL;
+  if (configured) return configured;
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";

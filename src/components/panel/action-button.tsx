@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 type ActionResult = { ok: boolean; message: string };
 
@@ -21,9 +21,27 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mainRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  // Gestión del foco: al pedir confirmación va a "No"; al cerrarla vuelve al botón.
+  useEffect(() => {
+    if (confirming) {
+      cancelRef.current?.focus();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      mainRef.current?.focus();
+    }
+  }, [confirming]);
+
+  const closeConfirm = () => {
+    restoreFocus.current = true;
+    setConfirming(false);
+  };
 
   const execute = () => {
-    setConfirming(false);
+    if (confirming) closeConfirm();
     setError(null);
     startTransition(async () => {
       try {
@@ -38,12 +56,19 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
 
   if (confirming && confirm) {
     return (
-      <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label="Confirmación">
+      <span
+        className="inline-flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Confirmación"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") closeConfirm();
+        }}
+      >
         <span className="text-sm">{confirm}</span>
         <button type="button" className="btn-danger px-3 py-1" onClick={execute}>
           Sí
         </button>
-        <button type="button" className="btn-secondary px-3 py-1" onClick={() => setConfirming(false)}>
+        <button ref={cancelRef} type="button" className="btn-secondary px-3 py-1" onClick={closeConfirm}>
           No
         </button>
       </span>
@@ -53,6 +78,7 @@ export function ActionButton({ action, children, pendingLabel, className = "btn-
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button
+        ref={mainRef}
         type="button"
         className={className}
         disabled={pending}

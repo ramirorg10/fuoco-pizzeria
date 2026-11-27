@@ -74,29 +74,31 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/panel/
                         >
                           {product.stock === null ? "Sin control" : soldOut ? "Agotado (0)" : `${product.stock} u.${low ? " · bajo" : ""}`}
                         </p>
-                        <div className="flex items-start gap-1">
-                          <ActionButton
-                            action={adjustStock.bind(null, product.id, -1)}
-                            className="btn-secondary px-3 py-1"
-                            ariaLabel={`Restar 1 a ${product.name}`}
-                          >
-                            −1
-                          </ActionButton>
-                          <ActionButton
-                            action={adjustStock.bind(null, product.id, 1)}
-                            className="btn-secondary px-3 py-1"
-                            ariaLabel={`Sumar 1 a ${product.name}`}
-                          >
-                            +1
-                          </ActionButton>
-                          <ActionButton
-                            action={adjustStock.bind(null, product.id, 10)}
-                            className="btn-secondary px-3 py-1"
-                            ariaLabel={`Sumar 10 a ${product.name}`}
-                          >
-                            +10
-                          </ActionButton>
-                        </div>
+                        {product.stock !== null && (
+                          <div className="flex items-start gap-1">
+                            <ActionButton
+                              action={adjustStock.bind(null, product.id, -1)}
+                              className="btn-secondary px-3 py-1"
+                              ariaLabel={`Restar 1 a ${product.name}`}
+                            >
+                              −1
+                            </ActionButton>
+                            <ActionButton
+                              action={adjustStock.bind(null, product.id, 1)}
+                              className="btn-secondary px-3 py-1"
+                              ariaLabel={`Sumar 1 a ${product.name}`}
+                            >
+                              +1
+                            </ActionButton>
+                            <ActionButton
+                              action={adjustStock.bind(null, product.id, 10)}
+                              className="btn-secondary px-3 py-1"
+                              ariaLabel={`Sumar 10 a ${product.name}`}
+                            >
+                              +10
+                            </ActionButton>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">

@@ -8,12 +8,12 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   }, [error]);
 
   return (
-    <section role="alert" className="mx-auto max-w-md space-y-4 py-16 text-center">
+    <main id="contenido" role="alert" className="mx-auto max-w-md flex-1 space-y-4 px-4 py-16 text-center">
       <h1 className="text-xl font-semibold">Algo ha fallado</h1>
-      <p className="text-muted">No es culpa tuya. Vuelve a intentarlo en unos segundos.</p>
+      <p className="text-muted">No es culpa tuya. Probá de nuevo en unos segundos.</p>
       <button type="button" onClick={reset} className="btn-primary">
         Reintentar
       </button>
-    </section>
+    </main>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getPublicEnv } from "@/lib/env";
+import { getOptionalEnv, getPublicEnv } from "@/lib/env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -16,6 +16,21 @@ describe("getPublicEnv", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", undefined);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9");
     expect(getPublicEnv().NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toMatch(/^eyJ/);
+  });
+
+  it("valida las opcionales e ignora formatos inválidos", () => {
+    vi.stubEnv("DEMO_TABLE_TOKEN", "f0cc0de1a0e14b6f9a2c3d4e5f6a7b8c");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://fuoco.vercel.app/");
+    expect(getOptionalEnv()).toEqual({
+      DEMO_TABLE_TOKEN: "f0cc0de1a0e14b6f9a2c3d4e5f6a7b8c",
+      NEXT_PUBLIC_SITE_URL: "https://fuoco.vercel.app",
+    });
+    vi.stubEnv("DEMO_TABLE_TOKEN", "mesa-1");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "javascript:alert(1)");
+    expect(getOptionalEnv()).toEqual({ DEMO_TABLE_TOKEN: undefined, NEXT_PUBLIC_SITE_URL: undefined });
+    vi.stubEnv("DEMO_TABLE_TOKEN", "");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    expect(getOptionalEnv()).toEqual({ DEMO_TABLE_TOKEN: undefined, NEXT_PUBLIC_SITE_URL: undefined });
   });
 
   it("explica qué falta sin mostrar valores", () => {

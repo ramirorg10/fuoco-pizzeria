@@ -21,6 +21,20 @@ describe("loginSchema", () => {
   });
 });
 
+describe("loginSchema: límites", () => {
+  it("rechaza entradas desmesuradas antes de llamar a Supabase", () => {
+    const longPassword = loginSchema.safeParse({ email: "a@b.co", password: "x".repeat(129) });
+    expect(longPassword.success).toBe(false);
+    if (!longPassword.success) expect(zodFieldErrors(longPassword.error).password).toContain("demasiado larga");
+
+    const longEmail = loginSchema.safeParse({ email: `${"a".repeat(250)}@b.co`, password: "x" });
+    expect(longEmail.success).toBe(false);
+    if (!longEmail.success) expect(zodFieldErrors(longEmail.error).email).toContain("demasiado largo");
+
+    expect(loginSchema.safeParse({ email: "a@b.co", password: "x".repeat(128) }).success).toBe(true);
+  });
+});
+
 describe("authErrorMessage", () => {
   it("traduce códigos conocidos", () => {
     expect(authErrorMessage({ code: "invalid_credentials" })).toBe("Email o contraseña incorrectos.");

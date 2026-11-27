@@ -2,9 +2,14 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { buildFloor, type Floor } from "./floor";
+import { requireAdmin, requireStaff } from "./session";
+
+// Capa de acceso a datos del panel: cada función comprueba el rol antes de leer
+// (directriz D-04), además de la RLS de Postgres.
 
 /** Vista del salón para el personal. La RLS ya limita la lectura a miembros de `staff`. */
 export async function getFloor(): Promise<Floor> {
+  await requireStaff();
   const supabase = await createClient();
 
   const [tables, sessions, calls] = await Promise.all([
@@ -26,7 +31,7 @@ export async function getFloor(): Promise<Floor> {
       ? { data: [], error: null }
       : await supabase
           .from("orders")
-          .select("id, session_id, table_id, status, total_cents, created_at, notes, order_items(product_name, quantity)")
+          .select("id, session_id, table_id, status, total_cents, created_at, notes, order_items(id, product_name, quantity)")
           .in("session_id", sessionIds)
           .order("created_at");
 
@@ -44,6 +49,7 @@ export async function getFloor(): Promise<Floor> {
 }
 
 export async function listProducts() {
+  await requireAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("products")
@@ -59,6 +65,7 @@ export async function listProducts() {
 }
 
 export async function getProduct(id: string) {
+  await requireAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase.from("products").select("*").eq("id", id).maybeSingle();
   if (error) {
@@ -68,12 +75,22 @@ export async function getProduct(id: string) {
   return data;
 }
 
+/** Mesas con su token de QR. El token solo lo puede leer un admin (función table_tokens). */
 export async function listTables() {
+  await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("dining_tables").select("*").order("number");
-  if (error) {
-    console.error("listTables", error.code, error.message);
+  const [tables, tokens] = await Promise.all([
+    supabase.from("dining_tables").select("id, number, seats, is_active").order("number"),
+    supabase.rpc("table_tokens"),
+  ]);
+  if (tables.error || tokens.error) {
+    const error = tables.error ?? tokens.error;
+    console.error("listTables", error?.code, error?.message);
     throw new Error("No se pudieron cargar las mesas");
   }
-  return data;
+  const tokenById = new Map(tokens.data.map((row) => [row.id, row.token]));
+  return tables.data.flatMap((table) => {
+    const token = tokenById.get(table.id);
+    return token ? [{ ...table, token }] : [];
+  });
 }

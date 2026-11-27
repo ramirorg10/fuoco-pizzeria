@@ -82,6 +82,19 @@ describe("cliente anónimo: carta", () => {
     }
   });
 
+  it("no puede ejecutar las funciones internas de tiempo real", async () => {
+    await expect(rpc("anon", "public.broadcast('staff')")).rejects.toThrow(/permission denied/);
+    await expect(rpc(OUTSIDER_ID, "public.broadcast('staff')")).rejects.toThrow(/permission denied/);
+  });
+
+  it("ninguna función ejecutable por anon fuera de las 4 previstas", async () => {
+    const { rows } = await db.query<{ proname: string }>(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+      order by 1`);
+    expect(rows.map((r) => r.proname)).toEqual(["call_waiter", "get_table_state", "place_order", "request_bill"]);
+  });
+
   it("no puede ejecutar funciones del personal", async () => {
     const id = await productId(db, "Muzzarella");
     await expect(rpc("anon", "public.adjust_stock($1, 5)", [id])).rejects.toThrow(/permission denied/);
@@ -293,6 +306,35 @@ describe("administración", () => {
     expect(await rpc(ADMIN_ID, "public.adjust_stock($1, -100)", [id])).toBe(0);
     await expect(rpc(ADMIN_ID, "public.adjust_stock($1, 0)", [id])).rejects.toThrow(/Ajuste no válido/);
     await expect(rpc(MOZO_ID, "public.adjust_stock($1, 5)", [id])).rejects.toThrow(/No autorizado/);
+  });
+
+  it("no ajusta con +/− un producto sin control de stock", async () => {
+    const agua = await productId(db, "Agua sin gas");
+    await expect(rpc(ADMIN_ID, "public.adjust_stock($1, -1)", [agua])).rejects.toThrow(/sin control de stock/);
+    expect(await stock("Agua sin gas")).toBeNull();
+    await expect(rpc(ADMIN_ID, "public.adjust_stock($1, 1)", ["00000000-0000-4000-8000-000000000001"])).rejects.toThrow(
+      /no encontrado/,
+    );
+  });
+
+  it("no se puede deshabilitar una mesa con la cuenta abierta", async () => {
+    const muzza = await productId(db, "Muzzarella");
+    await order([{ productId: muzza, quantity: 1 }]);
+    await expect(
+      as(db, ADMIN_ID, () => db.query("update public.dining_tables set is_active = false where number = 1")),
+    ).rejects.toThrow(/cuenta abierta/);
+    await as(db, ADMIN_ID, () => db.query("update public.dining_tables set is_active = false where number = 2"));
+  });
+
+  it("el mozo no ve los tokens de los QR; el admin sí, por función", async () => {
+    await expect(as(db, MOZO_ID, () => db.query("select token from public.dining_tables"))).rejects.toThrow(
+      /permission denied/,
+    );
+    const visible = await as(db, MOZO_ID, () => db.query("select id, number from public.dining_tables"));
+    expect(visible.rows).toHaveLength(10);
+    await expect(rpc(MOZO_ID, "(select count(*) from public.table_tokens())")).rejects.toThrow(/No autorizado/);
+    const tokens = await as(db, ADMIN_ID, () => db.query<{ token: string }>("select token from public.table_tokens()"));
+    expect(tokens.rows).toContainEqual({ token: DEMO_TOKEN });
   });
 
   it("admin edita la carta; el mozo no", async () => {

@@ -5,6 +5,7 @@ import { OrderStatusBadge } from "@/components/table/order-status-badge";
 import { formatPrice } from "@/lib/money";
 import { TABLE_STATUS_LABELS, minutesAgo, type FloorTable, type TableStatus } from "@/lib/staff/floor";
 import { getFloor } from "@/lib/staff/queries";
+import { requireStaff } from "@/lib/staff/session";
 import { attendCall, closeSession, setOrderStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Salón en vivo" };
@@ -24,6 +25,7 @@ const STATUS_DOT: Record<TableStatus, string> = {
 };
 
 export default async function FloorPage({ searchParams }: PageProps<"/panel">) {
+  await requireStaff();
   const [floor, params] = await Promise.all([getFloor(), searchParams]);
   const now = new Date();
 
@@ -70,7 +72,7 @@ export default async function FloorPage({ searchParams }: PageProps<"/panel">) {
                     </div>
                     <ul className="text-sm">
                       {order.order_items.map((item) => (
-                        <li key={item.product_name}>
+                        <li key={item.id}>
                           <strong>{item.quantity}×</strong> {item.product_name}
                         </li>
                       ))}

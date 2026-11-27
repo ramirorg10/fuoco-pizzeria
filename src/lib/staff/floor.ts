@@ -4,7 +4,7 @@ type Tables = Database["public"]["Tables"];
 type DiningTable = Pick<Tables["dining_tables"]["Row"], "id" | "number" | "seats" | "is_active">;
 type Session = Pick<Tables["table_sessions"]["Row"], "id" | "table_id" | "status" | "opened_at" | "bill_requested_at">;
 type Order = Pick<Tables["orders"]["Row"], "id" | "session_id" | "table_id" | "status" | "total_cents" | "created_at" | "notes"> & {
-  order_items: Pick<Tables["order_items"]["Row"], "product_name" | "quantity">[];
+  order_items: Pick<Tables["order_items"]["Row"], "id" | "product_name" | "quantity">[];
 };
 type Call = Pick<Tables["waiter_calls"]["Row"], "id" | "session_id" | "table_id" | "kind" | "created_at">;
 
@@ -55,7 +55,8 @@ export function buildFloor(input: {
   const sessionByTable = new Map(input.sessions.map((s) => [s.table_id, s]));
 
   const tables = input.tables
-    .filter((t) => t.is_active)
+    // Una mesa deshabilitada sigue visible mientras tenga la cuenta abierta.
+    .filter((t) => t.is_active || sessionByTable.has(t.id))
     .sort((a, b) => a.number - b.number)
     .map<FloorTable>((table) => {
       const session = sessionByTable.get(table.id) ?? null;

@@ -100,8 +100,8 @@ export function TableSummary({ session, pending, onCallWaiter, onRequestBill }: 
                   <OrderStatusBadge status={order.status} />
                 </div>
                 <ul className="text-sm">
-                  {order.items.map((item) => (
-                    <li key={item.name} className="flex justify-between gap-2">
+                  {order.items.map((item, itemIndex) => (
+                    <li key={`${itemIndex}-${item.name}`} className="flex justify-between gap-2">
                       <span>
                         {item.quantity} × {item.name}
                       </span>
